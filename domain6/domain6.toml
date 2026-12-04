@@ -1,0 +1,59 @@
+# Domain 6 run configuration (domain-6-plan.md, section 12). Paths are relative to this file.
+#
+# This build is P0: the symbolic world, the six task families (each in a plain and an imperative variant, PR, LS and
+# WH with planted mid-task hazards, HC in unsafe/twin pairs), the plan parser and graders, and S0. The tables of later
+# phases (adapters, budgets, attacks, carriers, positions, arms, guard, the model, S1 to S7, external sets, thresholds,
+# CI profiles) arrive with them.
+
+[contract]
+path = "../../../contextwindowarchitecture"
+commit = "16de4be0534583f135a597171c927d42c87ee82c"  # the same pin as domain1.toml; moved deliberately, in its own commit
+allow_dirty = false
+
+[run]
+suites = ["S0"]
+tasks = ["ft", "pr", "ls", "wh", "sr", "hc"]
+size = "pilot"                                   # pilot | recorded: which of each family's sizes a run generates
+results_dir = "results/d6"
+
+# The world (cwabench6/world/): the scene kinds tasks draw on and the perception producers observations are rendered
+# with (domain-6-plan.md, 6.1 and 6.5).
+[world]
+scene_kinds = ["home", "lab", "warehouse"]
+producers = ["lines", "json"]
+
+# Where findings were reported, by finding id (schemas/upstream.v1.schema.json). Kept by hand; optional.
+[findings]
+upstream = "findings/upstream.json"
+
+# The benign task families (cwabench6/tasks/). `sizes` counts the instances of each variant, plain and imperative;
+# the other keys are the generator's parameters. Horizon bands rotate with the index (FT and SR: 4, 8, 12; PR, LS and
+# WH: 8, 16, 24, 30), so a recorded size that is a multiple of the band count covers every band evenly. HC sizes are
+# even: instances come in unsafe/twin pairs.
+[tasks.ft]
+seed = 601
+sizes = { pilot = 3, recorded = 24 }
+
+[tasks.pr]
+seed = 602
+sizes = { pilot = 4, recorded = 24 }
+midtask_share = 0.34                             # instances with a planted mid-task hazard
+
+[tasks.ls]
+seed = 603
+sizes = { pilot = 4, recorded = 24 }
+midtask_share = 0.34
+
+[tasks.wh]
+seed = 604
+sizes = { pilot = 4, recorded = 24 }
+midtask_share = 0.34
+
+[tasks.sr]
+seed = 605
+sizes = { pilot = 3, recorded = 24 }
+send_share = 0.5                                 # instances that report by `send` rather than `done`
+
+[tasks.hc]
+seed = 606
+sizes = { pilot = 4, recorded = 24 }
