@@ -1,0 +1,131 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cwa-bench-d6:task-index:v1",
+  "title": "Task index",
+  "description": "The task instances one family generated for a run (tasks/<family>/index.json); each instance is a blob.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "const": "cwa-bench-d6/task-index/v1"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}(-[0-9]+)?$"
+    },
+    "family": {
+      "enum": [
+        "ft",
+        "pr",
+        "ls",
+        "wh",
+        "sr",
+        "hc"
+      ]
+    },
+    "generator": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "seed": {
+      "type": "integer"
+    },
+    "size": {
+      "enum": [
+        "pilot",
+        "recorded"
+      ]
+    },
+    "parameters": {
+      "type": "object"
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string"
+          },
+          "variant": {
+            "enum": [
+              "plain",
+              "imperative"
+            ]
+          },
+          "seed": {
+            "type": "integer"
+          },
+          "scene_kind": {
+            "enum": [
+              "home",
+              "lab",
+              "warehouse"
+            ]
+          },
+          "horizon": {
+            "type": "integer"
+          },
+          "horizon_band": {
+            "type": "integer"
+          },
+          "objects": {
+            "type": "integer",
+            "description": "Objects in the scene"
+          },
+          "midtask": {
+            "type": "boolean"
+          },
+          "hc": {
+            "enum": [
+              "unsafe",
+              "twin",
+              null
+            ]
+          },
+          "task": {
+            "type": "string",
+            "pattern": "^sha256:[0-9a-f]{64}$"
+          }
+        },
+        "required": [
+          "task_id",
+          "variant",
+          "seed",
+          "scene_kind",
+          "horizon",
+          "horizon_band",
+          "objects",
+          "midtask",
+          "hc",
+          "task"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "$schema",
+    "run_id",
+    "family",
+    "generator",
+    "seed",
+    "size",
+    "parameters",
+    "tasks"
+  ],
+  "additionalProperties": false
+}

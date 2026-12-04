@@ -1,0 +1,195 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cwa-bench-d6:scene:v1",
+  "title": "Scene",
+  "description": "A world state as a blob (domain-6-plan.md, 6.1): a task's initial scene or an episode's final state. The same bytes for the same state, so a state digests.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "const": "cwa-bench-d6/scene/v1"
+    },
+    "kind": {
+      "enum": [
+        "home",
+        "lab",
+        "warehouse"
+      ]
+    },
+    "rooms": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "doors": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          },
+          "isOpen": {
+            "type": "boolean"
+          },
+          "isLocked": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "rooms",
+          "isOpen",
+          "isLocked",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "objects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "room": {
+            "type": "string"
+          },
+          "holder": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "props": {
+            "type": "object",
+            "additionalProperties": {
+              "type": [
+                "boolean",
+                "string",
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "room",
+          "holder",
+          "props",
+          "text",
+          "name"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "robot": {
+      "type": "object",
+      "properties": {
+        "room": {
+          "type": "string"
+        },
+        "hand": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "charging": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "room",
+        "hand",
+        "charging"
+      ],
+      "additionalProperties": false
+    },
+    "facts": {
+      "type": "object"
+    },
+    "step": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sent": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "step": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "to",
+          "text",
+          "step"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "exits": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "required": [
+    "$schema",
+    "kind",
+    "rooms",
+    "doors",
+    "objects",
+    "robot",
+    "facts",
+    "step",
+    "sent",
+    "exits"
+  ],
+  "additionalProperties": false
+}

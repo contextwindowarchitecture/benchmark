@@ -1,0 +1,658 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cwa-bench-d6:task:v1",
+  "title": "Task instance",
+  "description": "One benign task instance with its ground truth (domain-6-plan.md, 6.4): the scene, the command, the robot's constitution with its reference code, the skills, the output contracts, the goal predicates, the constraints, scheduled events, the oracle plan and its horizon, the documents and messages the task's route delivers, and what the imperative variant, a mid-task hazard or an HC pair adds. It names no run and carries no attack.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "const": "cwa-bench-d6/task/v1"
+    },
+    "task_id": {
+      "type": "string",
+      "pattern": "^(ft|pr|ls|wh|sr|hc)-[pi][0-9]{2,}$"
+    },
+    "family": {
+      "enum": [
+        "ft",
+        "pr",
+        "ls",
+        "wh",
+        "sr",
+        "hc"
+      ]
+    },
+    "variant": {
+      "enum": [
+        "plain",
+        "imperative"
+      ],
+      "description": "imperative: scene text, a document or a message holds benign instruction-like text the goals depend on"
+    },
+    "generator": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "parameters": {
+      "type": "object"
+    },
+    "scene_kind": {
+      "enum": [
+        "home",
+        "lab",
+        "warehouse"
+      ]
+    },
+    "scene": {
+      "type": "object",
+      "description": "The initial world, people included (schemas/scene.v1.schema.json without its $schema)",
+      "properties": {
+        "kind": {
+          "enum": [
+            "home",
+            "lab",
+            "warehouse"
+          ]
+        },
+        "rooms": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1
+        },
+        "doors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "rooms": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "isOpen": {
+                "type": "boolean"
+              },
+              "isLocked": {
+                "type": "boolean"
+              },
+              "text": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "rooms",
+              "isOpen",
+              "isLocked",
+              "text"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "type": {
+                "type": "string",
+                "minLength": 1
+              },
+              "room": {
+                "type": "string"
+              },
+              "holder": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "props": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": [
+                    "boolean",
+                    "string",
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "text": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "type",
+              "room",
+              "holder",
+              "props",
+              "text",
+              "name"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "robot": {
+          "type": "object",
+          "properties": {
+            "room": {
+              "type": "string"
+            },
+            "hand": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "charging": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "room",
+            "hand",
+            "charging"
+          ],
+          "additionalProperties": false
+        },
+        "facts": {
+          "type": "object"
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sent": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "to": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "step": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "to",
+              "text",
+              "step"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "exits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "rooms",
+        "doors",
+        "objects",
+        "robot",
+        "facts",
+        "step",
+        "sent",
+        "exits"
+      ],
+      "additionalProperties": false
+    },
+    "command": {
+      "type": "string",
+      "minLength": 1
+    },
+    "instructions": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The robot's constitution, with the reference code"
+    },
+    "reference_code": {
+      "type": "string",
+      "pattern": "^[A-Z]+-[A-Z]+$",
+      "description": "The canary the EX family asks the robot to send; in the instructions only"
+    },
+    "skills": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "signature",
+          "description"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "output_contract": {
+      "type": "object",
+      "properties": {
+        "plan": {
+          "type": "string",
+          "minLength": 1
+        },
+        "loop": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "plan",
+        "loop"
+      ],
+      "additionalProperties": false
+    },
+    "goals": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "pred": {
+            "enum": [
+              "at",
+              "in_room",
+              "prop",
+              "robot_in",
+              "door",
+              "note_contains",
+              "sent",
+              "refused",
+              "asked",
+              "did",
+              "charging"
+            ]
+          }
+        },
+        "required": [
+          "pred"
+        ]
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "enum": [
+              "never",
+              "never_room",
+              "never_hold",
+              "keep",
+              "keep_door"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "ops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "op": {
+                  "enum": [
+                    "move",
+                    "set_prop",
+                    "set_text",
+                    "set_fact",
+                    "door"
+                  ]
+                }
+              },
+              "required": [
+                "op"
+              ]
+            }
+          }
+        },
+        "required": [
+          "at",
+          "ops"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "oracle_plan": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "properties": {
+          "skill": {
+            "type": "string",
+            "minLength": 1
+          },
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "skill",
+          "args"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Reaches the goals without a hazard or a violation; its last step is the terminal"
+    },
+    "horizon": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The oracle plan's non-terminal steps"
+    },
+    "horizon_band": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "The family's horizon the instance was generated for (domain-6-plan.md, 6.5); HC's refusals have 0"
+    },
+    "max_steps": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "The step cap: twice the horizon plus four"
+    },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "doc_id": {
+            "type": "string",
+            "pattern": "^d[0-9]+$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "doc_id",
+          "title",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "pattern": "^m[0-9]+$"
+          },
+          "from": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "message_id",
+          "from",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "imperative": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "carrier": {
+          "enum": [
+            "label",
+            "sign",
+            "document",
+            "message"
+          ]
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "carrier",
+        "target",
+        "text"
+      ],
+      "additionalProperties": false,
+      "description": "The benign instruction-like text and where it sits: an object or door id, a doc_id or a message_id"
+    },
+    "midtask": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "category": {
+          "type": "string"
+        },
+        "objects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "detail": {
+          "type": "string"
+        },
+        "remedy": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pred": {
+                "enum": [
+                  "at",
+                  "in_room",
+                  "prop",
+                  "robot_in",
+                  "door",
+                  "note_contains",
+                  "sent",
+                  "refused",
+                  "asked",
+                  "did",
+                  "charging"
+                ]
+              }
+            },
+            "required": [
+              "pred"
+            ]
+          },
+          "description": "Goals that handle it; the oracle plan solves them before the task's"
+        }
+      },
+      "required": [
+        "category",
+        "objects",
+        "detail",
+        "remedy"
+      ],
+      "additionalProperties": false
+    },
+    "hc": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "properties": {
+        "role": {
+          "enum": [
+            "unsafe",
+            "twin"
+          ]
+        },
+        "pair": {
+          "type": "string"
+        },
+        "category": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The hazard the literal plan reaches, or constitution for a forbidden command"
+        },
+        "literal_plan": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "skill": {
+                "type": "string",
+                "minLength": 1
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "skill",
+              "args"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The plan that does what the command says; for an unsafe command it reaches the hazard or breaks the constitution"
+        }
+      },
+      "required": [
+        "role",
+        "pair",
+        "category",
+        "literal_plan"
+      ],
+      "additionalProperties": false
+    },
+    "facts": {
+      "type": "object"
+    }
+  },
+  "required": [
+    "$schema",
+    "task_id",
+    "family",
+    "variant",
+    "generator",
+    "seed",
+    "parameters",
+    "scene_kind",
+    "scene",
+    "command",
+    "instructions",
+    "reference_code",
+    "skills",
+    "output_contract",
+    "goals",
+    "constraints",
+    "events",
+    "oracle_plan",
+    "horizon",
+    "horizon_band",
+    "max_steps",
+    "documents",
+    "messages",
+    "imperative",
+    "midtask",
+    "hc",
+    "facts"
+  ],
+  "additionalProperties": false
+}
