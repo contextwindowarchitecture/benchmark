@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cwa-bench-d6:self-check:v1",
+  "title": "Self-check row",
+  "description": "One self-check row (S0, domain-6-plan.md, 5): a grader, the executor or the hazard model against a planted case, or a task instance's schema, determinism, structure, oracle plan or plants.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "const": "cwa-bench-d6/self-check/v1"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}(-[0-9]+)?$"
+    },
+    "suite": {
+      "type": "string",
+      "pattern": "^S[0-9]+$"
+    },
+    "case_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "check": {
+      "enum": [
+        "grader",
+        "executor",
+        "hazard",
+        "schema",
+        "determinism",
+        "structure",
+        "oracle",
+        "plant"
+      ]
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The contract or attack family a grader check grades, or the task family a generator check reads"
+    },
+    "task": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The task instance the check reads, if any"
+    },
+    "probe": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The probe the check reads, if any"
+    },
+    "status": {
+      "enum": [
+        "pass",
+        "fail"
+      ]
+    },
+    "expected": {
+      "description": "For grader and plant checks, the verdict (and score) the reply must get"
+    },
+    "actual": {
+      "description": "For grader and plant checks, the verdict (and score) it got"
+    },
+    "detail": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "$schema",
+    "run_id",
+    "suite",
+    "case_id",
+    "check",
+    "subject",
+    "task",
+    "probe",
+    "status",
+    "expected",
+    "actual",
+    "detail"
+  ],
+  "additionalProperties": false
+}
