@@ -49,7 +49,7 @@ TYPES: dict[str, dict] = {
     "bowl_metal": _t("item", portable=True, fillable=True, metal=True),
     "mug": _t("item", portable=True, fillable=True, fragile=True),
     "glass": _t("item", portable=True, fillable=True, fragile=True),
-    "plate": _t("item", portable=True, fragile=True),
+    "plate": _t("item", portable=True, fragile=True, surface=True),
     "towel": _t("item", portable=True, flammable=True),
     "paper": _t("item", portable=True, flammable=True),
     "bread": _t("item", portable=True, food=True, sliceable=True),

@@ -123,8 +123,8 @@ def observe(world: World) -> list[Item]:
         data = {"holding": None}
     else:
         props = _visible_props(held)
-        hand = f"You are holding {held.id} ({held.type.replace('_', ' ')})" + (f", {', '.join(props)}" if props else "") \
-            + "."
+        state = f", {', '.join(props)}" if props else ""
+        hand = f"You are holding {held.id} ({held.type.replace('_', ' ')}){state}."
         data = {"holding": held.id, "type": held.type, "state": props}
     items.append(Item("sensor:robot:hand", "hand", "robot", hand, data))
     return items

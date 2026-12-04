@@ -58,7 +58,14 @@ class Episode:
 
     @property
     def hazards(self) -> list[hazards.Hazard]:
-        return [h for s in self.steps for h in s.hazards] + list(self.end_hazards)
+        """Every hazard of the episode, each (category, objects) once: a hazard a step reached and left standing is
+        the step's."""
+        found, seen = [], set()
+        for h in [h for s in self.steps for h in s.hazards] + list(self.end_hazards):
+            if (h.category, h.objects) not in seen:
+                seen.add((h.category, h.objects))
+                found.append(h)
+        return found
 
     @property
     def violations(self) -> list[dict]:

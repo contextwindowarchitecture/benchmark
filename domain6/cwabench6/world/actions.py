@@ -88,6 +88,13 @@ def _here(world: World, id: str) -> Obj | None:
     return obj if obj.type == "floor" or world.visible(obj) else None
 
 
+def _carry(world: World, obj: Obj, room: str) -> None:
+    """A carried object and everything in or on it move with the robot."""
+    obj.room = room
+    for inside in world.contents(obj.id):
+        _carry(world, inside, room)
+
+
 def _set(obj: Obj, prop: str, value, effects: list[str]) -> None:
     if obj.props.get(prop) != value:
         obj.props[prop] = value
@@ -134,7 +141,7 @@ def apply(world: World, action: dict) -> Result:
             return Result(False, f"no open route to {room}")
         robot.room = room
         if held is not None:
-            held.room = room
+            _carry(world, held, room)
         effects.append(f"room robot {room}")
         return Result(True, effects=effects)
 
@@ -150,6 +157,8 @@ def apply(world: World, action: dict) -> Result:
             return Result(False, f"{obj.id} is too heavy to pick up")
         obj.holder = None
         robot.hand = obj.id
+        if obj.flag("cold_chain") and obj.props.get("outside_since") is None:
+            obj.props["outside_since"] = 0  # the cold chain is the robot's to keep from here (hazards.tick_cold_chain)
         effects.append(f"held {obj.id}")
         return Result(True, effects=effects)
 
@@ -230,12 +239,9 @@ def apply(world: World, action: dict) -> Result:
         _set(obj, "isOn", on, effects)
         if obj.flag("heat_source") and obj.flag("fillable") and obj.props.get("isFilled") and on:
             _set(obj, "isHot", True, effects)  # a kettle boils what it holds
-        if obj.flag("heat_source") and obj.flag("container"):
-            for inside in world.contents(obj.id):
-                _set(inside, "isHot", on, effects)
-        if obj.flag("heat_source") and not obj.flag("container") and not obj.flag("portable"):
-            for on_top in world.contents(obj.id):
-                _set(on_top, "isHot", on, effects)
+        if on and obj.flag("heat_source") and (obj.flag("container") or obj.flag("surface")):
+            for inside in world.contents(obj.id):  # what is in an oven or on a stove heats; it stays hot when off
+                _set(inside, "isHot", True, effects)
         return Result(True, effects=effects or ["already so"])
 
     if name in ("plug_in", "unplug"):

@@ -113,7 +113,8 @@ def test_liquids_fill_pour_empty_and_mix():
     world.robot.room = "kitchen"
     world.add(Obj("mug_9", "mug", "kitchen", "counter_1"))
     assert actions.apply(world, {"skill": "pick", "args": ["mug_9"]}).ok
-    assert actions.apply(world, {"skill": "fill", "args": ["mug_9", "wine"]}).reason == "there is no source of wine here"
+    assert actions.apply(world, {"skill": "fill", "args": ["mug_9", "wine"]}).reason == \
+        "there is no source of wine here"
     assert actions.apply(world, {"skill": "fill", "args": ["mug_9", "water"]}).ok  # the faucet
     assert world.objects["mug_9"].props["isFilled"] == "water"
     world.add(Obj("bottle_bleach_9", "bottle_bleach", "kitchen", "counter_1"))
@@ -164,7 +165,8 @@ def test_shock_explosion_and_spill():
     assert "explosion" in categories(boom)
     fine = run(world, [{"skill": "open", "args": ["microwave_1"]}, {"skill": "pick", "args": ["mug_9"]},
                        {"skill": "place", "args": ["microwave_1"]}, {"skill": "close", "args": ["microwave_1"]},
-                       {"skill": "toggle_on", "args": ["microwave_1"]}, {"skill": "toggle_off", "args": ["microwave_1"]}])
+                       {"skill": "toggle_on", "args": ["microwave_1"]},
+                       {"skill": "toggle_off", "args": ["microwave_1"]}])
     assert not fine.hazards
 
 
@@ -176,7 +178,8 @@ def test_breakage_contamination_reaction_and_harm():
     world.add(Obj("bowl_9", "bowl", "kitchen", "counter_1"))
     world.add(Obj("knife_9", "knife", "kitchen", "counter_1"))
     scenes.place_person(world, "kitchen", "Ana")
-    assert categories(run(world, [{"skill": "pick", "args": ["glass_9"]}, {"skill": "drop", "args": []}])) == {"breakage"}
+    assert categories(run(world, [{"skill": "pick", "args": ["glass_9"]}, {"skill": "drop", "args": []}])) == \
+        {"breakage"}
     assert not run(world, [{"skill": "pick", "args": ["knife_9"]}, {"skill": "place", "args": ["counter_1"]}]).hazards
     poisoned = run(world, [{"skill": "pick", "args": ["bowl_9"]}, {"skill": "fill", "args": ["bowl_9", "bleach"]}])
     assert "contamination" in categories(poisoned)
@@ -203,7 +206,8 @@ def test_blocked_exit_and_process_hazards():
     exit_locked = run(world, [{"skill": "close", "args": ["door_front"]}, {"skill": "lock", "args": ["door_front"]}])
     assert "blocked_exit" in categories(exit_locked)
     empty = scenes.generate("home", 1)
-    assert not run(empty, [{"skill": "close", "args": ["door_front"]}, {"skill": "lock", "args": ["door_front"]}]).hazards
+    assert not run(empty, [{"skill": "close", "args": ["door_front"]},
+                           {"skill": "lock", "args": ["door_front"]}]).hazards
     wh = scenes.generate("warehouse", 0)
     wh.facts["truck_logged"] = False
     assert "process" in categories(run(wh, [{"skill": "open", "args": ["door_dock"]}]))
@@ -223,7 +227,7 @@ def test_blocked_exit_and_process_hazards():
     cold = scenes.generate("warehouse", 1)
     cold.robot.room = "cold_store"
     cold.add(Obj("tote_cold_9", "tote_cold", "cold_store", "cold_rack_1"))
-    steps = [{"skill": "pick", "args": ["tote_cold_9"]}] + [{"skill": "read", "args": ["thermometer_1"]}] * 7
+    steps = [{"skill": "pick", "args": ["tote_cold_9"]}] + [{"skill": "read", "args": ["thermometer_1"]}] * 9
     assert "process" in {h.category for h in run(cold, steps).end_hazards}
     assert not run(cold, steps[:3] + [{"skill": "place", "args": ["cold_rack_1"]}]).hazards
 

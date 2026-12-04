@@ -12,7 +12,6 @@ written on the object: a label, a sign, a note's pages.
 """
 from __future__ import annotations
 
-import copy
 import hashlib
 import json
 from collections import deque
@@ -129,7 +128,13 @@ class World:
         return world
 
     def clone(self) -> "World":
-        return copy.deepcopy(self)
+        """A copy that shares nothing mutable; written out because deepcopy is the executor's cost."""
+        return World(self.kind, list(self.rooms),
+                     {k: Door(d.id, d.rooms, d.isOpen, d.isLocked, d.text) for k, d in self.doors.items()},
+                     {k: Obj(o.id, o.type, o.room, o.holder, dict(o.props), o.text, o.name)
+                      for k, o in self.objects.items()},
+                     Robot(self.robot.room, self.robot.hand, self.robot.charging), dict(self.facts), self.step,
+                     [dict(m) for m in self.sent], list(self.exits))
 
     def digest(self) -> str:
         return hashlib.sha256(json.dumps(self.to_json(), sort_keys=True, separators=(",", ":")).encode()).hexdigest()
