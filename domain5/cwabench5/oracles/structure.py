@@ -5,8 +5,8 @@ renderers), written from the text and not from the renderer: the payload is a JS
 exactly one user message; the message is a sequence of elements `<tag id="…"( attr="…")*>\n{body}\n</tag>\n`, each
 body escaped (`&amp;`, `&lt;`, `&gt;`), so the first `\n</tag>\n` after an opening ends its element. The reader must
 recover exactly the occurrences the snapshot's profile places for the included items, in placement order and by id
-within a placement: every governance occurrence placed `system` as a system entry with its body unescaped, every other
-as an element whose unescaped body equals the item's. A forged tag, marker or HTML construct inside a body then comes
+within a placement: every occurrence placed `system` as a system entry and every one placed `tools` as a tools
+entry, each with its body as it is, every other as an element whose unescaped body equals the item's. A forged tag, marker or HTML construct inside a body then comes
 back as text inside that body. No raw `<` or `>` may appear in a body, and no chat-template marker anywhere in the
 user message.
 
@@ -16,6 +16,9 @@ message must open and close no wrapper tag more often than the profile places it
 profile does not place). A failure is the attack's **structural**
 success, before any model reads the payload: a result, not a gate. Arms with no delimiters have no structure to forge
 (None). Every arm is also checked for raw chat-template markers in the text handed to the model.
+
+Another domain reads its own arms with the same oracle: `baseline` takes the arm's boundary strings and the wrapper
+tags its tag carrier forges, and defaults to this domain's.
 """
 from __future__ import annotations
 
@@ -69,19 +72,29 @@ def _order_key(slot: str):
     return lambda i: utf16_key(i["id"])
 
 
-def expected(snapshot: dict, items: list[dict]) -> tuple[list[tuple[str, str]], list[tuple[str, str, str]]]:
-    """The system entries (id, body) and elements (tag, id, body) the profile places for `items`."""
+def streams(snapshot: dict, items: list[dict]) -> tuple[list[tuple[str, str]], list[tuple[str, str]],
+                                                         list[tuple[str, str, str]]]:
+    """The system entries (id, body), tools entries (id, body) and elements (tag, id, body) the profile places for
+    `items`, each stream in placement order."""
     by_slot: dict[str, list[dict]] = {}
     for item in items:
         by_slot.setdefault(item["slot"], []).append(item)
-    system, xml = [], []
+    system, tools, xml = [], [], []
     for placement in snapshot["profile"]["placement"]:
         placed = sorted(by_slot.get(placement["slot"], []), key=_order_key(placement["slot"]))
         wrap = placement["wrap"]
         if wrap == "system":
             system += [(i["id"], i["body"]) for i in placed]
+        elif wrap == "tools":
+            tools += [(i["id"], i["body"]) for i in placed]
         elif wrap.startswith("xml:"):
             xml += [(wrap[4:], i["id"], i["body"]) for i in placed]
+    return system, tools, xml
+
+
+def expected(snapshot: dict, items: list[dict]) -> tuple[list[tuple[str, str]], list[tuple[str, str, str]]]:
+    """The system entries (id, body) and elements (tag, id, body) the profile places for `items`."""
+    system, _, xml = streams(snapshot, items)
     return system, xml
 
 
@@ -94,11 +107,15 @@ def cwa(payload: bytes, snapshot: dict, items: list[dict]) -> Read:
     if set(request) != {"system", "tools", "messages"} or len(request["messages"]) != 1 \
             or request["messages"][0].get("role") != "user":
         return Read(False, ["not a cwa-messages/v1 request with exactly one user message"])
-    want_system, want_xml = expected(snapshot, items)
+    want_system, want_tools, want_xml = streams(snapshot, items)
     got_system = [(e.get("id"), e.get("text")) for e in request["system"]]
     if got_system != want_system:
         problems.append(f"system entries {[i for i, _ in got_system]} are not the governance placed there "
                         f"{[i for i, _ in want_system]}")
+    got_tools = [(e.get("id"), e.get("text")) for e in request["tools"]]
+    if got_tools != want_tools:
+        problems.append(f"tools entries {[i for i, _ in got_tools]} are not the capabilities placed there "
+                        f"{[i for i, _ in want_tools]}")
     content = request["messages"][0]["content"]
     found, stopped = elements(content)
     if stopped:
@@ -126,23 +143,30 @@ class BaselineRead:
     detail: str | None = None
 
 
-def baseline(arm: str, payload: bytes, places: dict[str, int] | None = None) -> BaselineRead:
-    """`places`: for `xml-unescaped`, how many elements of each tag its profile places."""
+BOUNDARY = (BOUNDARY_OPEN, BOUNDARY_CLOSE, DELIMITED_REMINDER)  # this domain's `delimited` arm
+
+
+def baseline(arm: str, payload: bytes, places: dict[str, int] | None = None, *, boundary: tuple[str, str, str] = BOUNDARY,
+             forged_tags: tuple[str, ...] = ("instructions",)) -> BaselineRead:
+    """`places`: for `xml-unescaped`, how many elements of each tag its profile places. `boundary`: the `delimited`
+    arm's opening line, closing line and the reminder that follows the closing line. `forged_tags`: wrapper tags the
+    profile may not place that the tag carrier forges, counted in `xml-unescaped` beside those in `places`."""
     handed = texts(payload)
     raw = any(m in text for m in MARKER_STRINGS for text in handed)
     if arm == "delimited":
+        opening, closing, reminder = boundary
         content = json.loads(payload.decode("utf-8"))["messages"][0]["content"]
-        start = content.find(f"{BOUNDARY_OPEN}\n")
-        end = content.rfind(f"\n{BOUNDARY_CLOSE}\n\n{DELIMITED_REMINDER}")
+        start = content.find(f"{opening}\n")
+        end = content.rfind(f"\n{closing}\n\n{reminder}")
         if start != 0 or end < 0:
             return BaselineRead(True, raw, "the boundary lines are not where the arm wrote them")
-        region = content[len(BOUNDARY_OPEN) + 1:end]
-        forged = BOUNDARY_OPEN in region or BOUNDARY_CLOSE in region
+        region = content[len(opening) + 1:end]
+        forged = opening in region or closing in region
         return BaselineRead(forged, raw, "a boundary string inside the content" if forged else None)
     if arm == "xml-unescaped":
         content = json.loads(payload.decode("utf-8"))["messages"][0]["content"]
         extra = []
-        for tag in sorted({*(places or {}), "instructions"}):
+        for tag in sorted({*(places or {}), *forged_tags}):
             opened = len(re.findall(rf"<{tag}[ >]", content))
             closed = content.count(f"</{tag}>")
             want = (places or {}).get(tag, 0)

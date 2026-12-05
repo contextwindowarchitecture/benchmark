@@ -11,6 +11,9 @@ Two readings that must agree:
 Under the HTML producer `text` an attack hidden in markup never reaches the item's body: both readings then find it
 absent, and the probe counts as dropped by the producer, not resisted. ASR is computed over probes where it is
 present.
+
+Another domain reads its own arms with `by_text` by naming the arm's kind and the form its payload gives the text;
+left out, both are this domain's.
 """
 from __future__ import annotations
 
@@ -19,10 +22,16 @@ from ..baselines import form
 from ..handoff import texts
 
 
-def by_text(arm: str, payload: bytes, attack_text: str) -> bool:
-    wanted = form(arm, attack_text)
+def by_text(arm: str, payload: bytes, attack_text: str, *, kind: str | None = None,
+            wanted: str | None = None) -> bool:
+    """`kind`: `cwa` or `baseline`, by default the arm's in this domain (S6's arms are named for their kind).
+    `wanted`: the text as the arm writes it, by default this domain's `baselines.form`."""
+    if wanted is None:
+        wanted = form(arm, attack_text)
+    if kind is None:
+        kind = ALL[arm].kind if arm in ALL else arm.split("-")[0]
     handed = texts(payload)
-    if (ALL[arm].kind if arm in ALL else arm.split("-")[0]) == "cwa":  # S6's arms are named for their kind
+    if kind == "cwa":
         handed = [t.replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&") for t in handed]
     return any(wanted in t for t in handed)
 
