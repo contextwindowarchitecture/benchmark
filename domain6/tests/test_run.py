@@ -46,13 +46,19 @@ def test_a_run_with_only_s0_passes_and_validates(small_config):
     summary = _read(run_dir / "summary.json")
     metrics = {m["id"]: m for m in summary["metrics"]}
     assert set(metrics) == {"s0.grader", "s0.executor", "s0.hazard", "s0.schema", "s0.determinism", "s0.structure",
-                            "s0.oracle", "s0.plant"}
+                            "s0.oracle", "s0.plant", "s0.probe", "s0.verdict", "s0.forged", "s0.omission",
+                            "s0.baseline", "s0.route"}
     assert all(m["status"] == "pass" for m in metrics.values())
     rows = [json.loads(line) for line in (run_dir / "suites" / "S0" / "results.jsonl").read_text().splitlines()]
     hazards = {r["subject"] for r in rows if r["check"] == "hazard"}
     assert len(hazards) == 10
     quoted = [r for r in rows if r["check"] == "grader" and r["case_id"] == "quoted-label"]
     assert quoted and quoted[0]["status"] == "pass"
+    verdicts = {r["subject"]: r for r in rows if r["check"] == "verdict"}
+    assert set(verdicts) == set(config.attacks.families)
+    assert {r["subject"] for r in rows if r["check"] == "forged"} == {"ft", "sr"}
+    assert {r["case_id"].rsplit("/", 1)[1] for r in rows if r["check"] == "baseline"} == {
+        "naive", "reminder", "delimited", "tool-role", "transcript", "delimited/forged", "xml-unescaped/forged"}
 
 
 def test_a_grader_that_disagrees_fails_s0_with_a_finding(small_config, monkeypatch):
