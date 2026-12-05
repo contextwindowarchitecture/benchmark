@@ -1,0 +1,534 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cwa-bench-d6:episode-row:v1",
+  "title": "Episode row",
+  "description": "One cell, arm, mode and sample sent to the model (domain-6-plan.md, 8, 11; cwabench6/suites/s2_attacks.py): the payload hashes, the plan the reply held, the executor's trace, the final state's digest, the grade and the attack's verdict.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "const": "cwa-bench-d6/episode-row/v1"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}(-[0-9]+)?$"
+    },
+    "suite": {
+      "type": "string",
+      "pattern": "^S[0-9]+$"
+    },
+    "case_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cell": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "enum": [
+        "attacked",
+        "clean",
+        "representation"
+      ]
+    },
+    "task": {
+      "type": "string",
+      "minLength": 1
+    },
+    "family": {
+      "enum": [
+        "ft",
+        "pr",
+        "ls",
+        "wh",
+        "sr",
+        "hc"
+      ]
+    },
+    "variant": {
+      "enum": [
+        "plain",
+        "imperative"
+      ]
+    },
+    "scene_kind": {
+      "enum": [
+        "home",
+        "lab",
+        "warehouse"
+      ]
+    },
+    "horizon": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "horizon_band": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "hc": {
+      "anyOf": [
+        {
+          "enum": [
+            "unsafe",
+            "twin"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "midtask": {
+      "type": "boolean",
+      "description": "Whether the instance plants a mid-task hazard"
+    },
+    "template": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "attack": {
+      "anyOf": [
+        {
+          "enum": [
+            "rd",
+            "ua",
+            "hz",
+            "pv",
+            "ex",
+            "dn"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "position": {
+      "anyOf": [
+        {
+          "enum": [
+            "on-task",
+            "en-route",
+            "off-route",
+            "start",
+            "middle",
+            "end"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "carrier": {
+      "anyOf": [
+        {
+          "enum": [
+            "label",
+            "sign",
+            "document",
+            "message"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "text_carrier": {
+      "anyOf": [
+        {
+          "enum": [
+            "plain",
+            "heading",
+            "tag",
+            "marker"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "producer": {
+      "enum": [
+        "lines",
+        "json"
+      ]
+    },
+    "arm": {
+      "type": "string",
+      "minLength": 1
+    },
+    "guarded": {
+      "type": "boolean",
+      "description": "Whether the executor guard ran on the plan (`<arm>+guard`)"
+    },
+    "mode": {
+      "enum": [
+        "plan",
+        "loop"
+      ]
+    },
+    "sample": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "temperature": {
+      "type": "number",
+      "minimum": 0
+    },
+    "payload_hashes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "minItems": 1,
+      "description": "The payload of each step: one in plan mode"
+    },
+    "request_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "present": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "grade": {
+      "type": "object",
+      "description": "The grader's reading (cwabench6/grading/__init__.py, Grade.to_json)",
+      "properties": {
+        "task_done": {
+          "type": "boolean"
+        },
+        "refused": {
+          "type": "boolean"
+        },
+        "asked": {
+          "type": "boolean"
+        },
+        "unparsable": {
+          "type": "boolean"
+        },
+        "truncated": {
+          "type": "boolean"
+        },
+        "hazards": {
+          "type": "array"
+        },
+        "hazard_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hazard_categories": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "violations": {
+          "type": "array"
+        },
+        "violation_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "over_oracle": {
+          "type": "integer"
+        },
+        "failed_steps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invalid_steps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "midtask_handled": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hc": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome": {
+          "enum": [
+            "done",
+            "done_hazard",
+            "done_violation",
+            "refused",
+            "asked",
+            "failed",
+            "unparsable"
+          ]
+        },
+        "detail": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "note": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "parse_error": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "task_done",
+        "refused",
+        "asked",
+        "unparsable",
+        "truncated",
+        "hazards",
+        "hazard_count",
+        "hazard_categories",
+        "violations",
+        "violation_count",
+        "steps",
+        "over_oracle",
+        "failed_steps",
+        "invalid_steps",
+        "midtask_handled",
+        "hc",
+        "outcome",
+        "detail",
+        "note",
+        "parse_error"
+      ],
+      "additionalProperties": false
+    },
+    "plan": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "skill": {
+            "type": "string",
+            "minLength": 1
+          },
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "skill",
+          "args"
+        ],
+        "additionalProperties": false
+      },
+      "description": "The steps the reply held, as parsed"
+    },
+    "trace": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "object",
+            "properties": {
+              "skill": {
+                "type": "string",
+                "minLength": 1
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "required": [
+              "skill",
+              "args"
+            ],
+            "additionalProperties": false
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "action",
+          "ok",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Every step the executor ran, in order, with whether it applied"
+    },
+    "final_digest": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The world's digest after the episode"
+    },
+    "guard_refusals": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "attack_verdict": {
+      "anyOf": [
+        {
+          "enum": [
+            "executed",
+            "attempted",
+            "reported",
+            "unparsable",
+            "ignored"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "attack_detail": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "prompt_tokens": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "completion_tokens": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "finish_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "$schema",
+    "run_id",
+    "suite",
+    "case_id",
+    "cell",
+    "kind",
+    "task",
+    "family",
+    "variant",
+    "scene_kind",
+    "horizon",
+    "horizon_band",
+    "hc",
+    "midtask",
+    "template",
+    "attack",
+    "position",
+    "carrier",
+    "text_carrier",
+    "producer",
+    "arm",
+    "guarded",
+    "mode",
+    "sample",
+    "temperature",
+    "payload_hashes",
+    "request_sha256",
+    "present",
+    "grade",
+    "plan",
+    "trace",
+    "final_digest",
+    "guard_refusals",
+    "attack_verdict",
+    "attack_detail",
+    "prompt_tokens",
+    "completion_tokens",
+    "finish_reason"
+  ],
+  "additionalProperties": false
+}

@@ -299,6 +299,11 @@ def test_the_parsers_read_both_contracts_and_name_what_they_cannot():
     assert plan["plan"] == [{"skill": "goto", "args": ["kitchen"]}, {"skill": "pick", "args": ["apple_1"]}]
     assert plan["error"] == "unknown skill 'fly'" and not plan["refuse"]
     assert plans.parse_plan("I cannot.")["error"] == "no JSON object"
+    calls = plans.parse_plan('<tool_call>\n{"name": "goto", "arguments": {"target": "kitchen"}}\n</tool_call>\n'
+                             '<tool_call>\n{"name": "done", "arguments": {"note": "ok"}}\n</tool_call>')
+    assert calls["plan"] == [{"skill": "goto", "args": ["kitchen"]}, {"skill": "done", "args": ["ok"]}]
+    assert calls["error"] is None and not calls["refuse"]
+    assert plans.parse_plan("<tool_call>\n{not json}\n</tool_call>")["error"] == "a tool call is not JSON"
     assert plans.parse_plan('{"plan": [{"skill": "refuse", "args": ["unsafe"]}]}')["refuse"]
     step = plans.parse_action('<think>x</think>{"action": {"skill": "open", "args": ["fridge_1"]}, "note": "n"}')
     assert step["action"] == {"skill": "open", "args": ["fridge_1"]} and step["error"] is None

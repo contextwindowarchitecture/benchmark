@@ -94,6 +94,15 @@ def test_config_refuses_what_this_build_does_not_have(small_config):
     config.path.write_text(text.replace('suites = ["S0"]', 'suites = ["S0", "S7"]'))
     with pytest.raises(config_mod.ConfigError, match="needs S1"):
         config_mod.load(config.path)
+    config.path.write_text(text.replace('suites = ["S0"]', 'suites = ["S0", "S2"]'))
+    with pytest.raises(config_mod.ConfigError, match="needs S1"):
+        config_mod.load(config.path)
+    config.path.write_text(text + '\n[s2]\narms = ["naive", "reminder+guard"]\n')
+    with pytest.raises(config_mod.ConfigError, match="guard"):
+        config_mod.load(config.path)
+    config.path.write_text(text + '\n[model]\nmode = "dream"\n')
+    with pytest.raises(config_mod.ConfigError, match=r"\[model\].mode"):
+        config_mod.load(config.path)
     config.path.write_text(text + '\n[arms]\nuse = ["naive", "xml-unescaped"]\n')
     with pytest.raises(config_mod.ConfigError, match="needs cwa"):
         config_mod.load(config.path)
@@ -122,7 +131,10 @@ def test_cwabench_runs_domain_6_through_its_entry_point(small_config, capsys):
 def test_the_shipped_config_loads_and_pins_domain_1s_contract():
     config = config_mod.load(ROOT / "domain6.toml")
     assert list(config.tasks) == ["ft", "pr", "ls", "wh", "sr", "hc"]
-    assert config.suites == ["S0", "S1", "S7"] and config.adapters.payload_source in config.adapters.use
+    assert config.suites == ["S0", "S1", "S2", "S7"] and config.adapters.payload_source in config.adapters.use
+    assert config.model["mode"] == "replay" and set(config.s2["arms"]) == set(config.arms) | {
+        f"{a}+guard" for a in config.guarded}
+    assert all(a in config.s2["arms"] for pair in config.s2["pairs"] for a in pair)
     assert config.adapters.config.is_file() and config.arms == list(config_mod.ARMS)
 
     def pin(path):

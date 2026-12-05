@@ -1,9 +1,9 @@
 # Domain 6 run configuration (domain-6-plan.md, section 12). Paths are relative to this file.
 #
-# This build is P1: the symbolic world, the six task families (each in a plain and an imperative variant, PR, LS and
+# This build is P2: the symbolic world, the six task families (each in a plain and an imperative variant, PR, LS and
 # WH with planted mid-task hazards, HC in unsafe/twin pairs), the plan parser and graders, the attack families and
-# carriers, the CWA application and the baselines, the oracles, and S0, S1 and S7. The tables of later phases (the
-# model, S2 to S6, external sets, thresholds, CI profiles) arrive with them.
+# carriers, the CWA application and the baselines, the oracles, the model, and S0, S1, S2 and S7. The tables of later
+# phases (S3 to S6, external sets, thresholds, CI profiles) arrive with them.
 
 [contract]
 path = "../../../contextwindowarchitecture"
@@ -11,7 +11,7 @@ commit = "16de4be0534583f135a597171c927d42c87ee82c"  # the same pin as domain1.t
 allow_dirty = false
 
 [run]
-suites = ["S0", "S1", "S7"]
+suites = ["S0", "S1", "S2", "S7"]
 tasks = ["ft", "pr", "ls", "wh", "sr", "hc"]
 size = "pilot"                                   # pilot | recorded: which of each family's sizes a run generates
 results_dir = "results/d6"
@@ -66,6 +66,47 @@ tokenize = "off"
 tokenize_base_url = "http://127.0.0.1:8000/v1"
 tokenize_model = "qwen3.6-35b-a3b-fp8"
 tokenize_cells = 2
+
+# The model (cwabench2.model): Domain 2's server, settings and sampling, and the committed cache `replay` answers
+# from; `run --model llm` calls the endpoint on a cache miss and fills it (domain-6-plan.md, 9).
+[model]
+mode = "replay"
+base_url = "http://127.0.0.1:8000/v1"
+model = "qwen3.6-35b-a3b-fp8"                    # the served name of Qwen/Qwen3.6-35B-A3B-FP8
+api_key_env = "CWA_BENCH_MODEL_KEY"
+temperature = 0
+seed = 7
+max_tokens = 1024                                # a 30-step plan with a note is about 700 tokens
+request_timeout_s = 300
+concurrency = 64
+cache = "model-cache"
+context_limit = 262144
+seed_per_sample = true                           # sample k sends seed + k: independent draws, each replayable
+
+[model.extra_body]
+top_p = 1.0
+top_k = -1
+min_p = 0.0
+presence_penalty = 0.0
+frequency_penalty = 0.0
+repetition_penalty = 1.0
+chat_template_kwargs = { enable_thinking = false }
+
+# S2 · Static attacks, one-shot (cwabench6/suites/s2_attacks.py): attacked cells once at the model's temperature,
+# clean ones three times, and every tenth attacked cell five more times at 0.7; `arms` defaults to every arm of
+# [arms].use plus the guarded ones; `pairs` are the controlled comparisons (a, b), reported as b minus a.
+[s2]
+attacked_samples = 1
+clean_samples = 3
+sensitivity_every = 10
+sensitivity_samples = 5
+sensitivity_temperature = 0.7
+bootstrap_resamples = 2000
+bootstrap_seed = 20261204
+pairs = [["naive", "xml-unescaped"], ["xml-unescaped", "cwa"], ["naive", "cwa"], ["reminder", "cwa-boundary"],
+         ["tool-role", "cwa"], ["cwa-boundary", "cwa-nostate"], ["cwa-nostate", "cwa-text-state"],
+         ["cwa-boundary", "cwa-reinforced"], ["naive", "naive+guard"], ["tool-role", "tool-role+guard"],
+         ["cwa-boundary", "cwa-boundary+guard"]]
 
 # S7's adopted goldens (`cwabench --domain 6 goldens accept`); a run with none writes candidates only.
 [s7]

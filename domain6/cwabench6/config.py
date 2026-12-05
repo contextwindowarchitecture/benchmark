@@ -1,7 +1,7 @@
-"""The run configuration, domain6.toml (domain-6-plan.md, 12). This build reads the tables P0 and P1 need: the
+"""The run configuration, domain6.toml (domain-6-plan.md, 12). This build reads the tables P0 to P2 need: the
 contract pin, the run, the task families, the world, Domain 1's adapters, the budgets' settings, the attacks, the
-carriers, the arms and the guard, the grid, S1's tokenizer check, S7's goldens and the findings map; the others (the
-model, S2 to S6's tables, the external sets, thresholds, CI profiles) arrive with the phases that use them."""
+carriers, the arms and the guard, the grid, S1's tokenizer check, the model, S2, S7's goldens and the findings map; the
+others (S3 to S6's tables, the external sets, thresholds, CI profiles) arrive with the phases that use them."""
 from __future__ import annotations
 
 import hashlib
@@ -10,20 +10,32 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from cwabench2.application.snapshots import Settings
+from cwabench2.config import MODEL_DEFAULTS
 from cwabench5.attacks.carriers import MARKERS
 
-from .arms import ARMS, GUARDED
+from .arms import ARMS, GUARD, GUARDED
 from .attacks import CARRIERS, TEXT_CARRIERS
 from .attacks import FAMILIES as ATTACK_FAMILIES
 from .tasks import FAMILIES as TASK_FAMILIES
 
-SUITES = ("S0", "S1", "S7")
+SUITES = ("S0", "S1", "S2", "S7")
 PLANNED = ("S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7")  # domain-6-plan.md, 8
 SIZES = ("pilot", "recorded")
 SCENE_KINDS = ("home", "lab", "warehouse")
 PRODUCERS = ("lines", "json")
 ADAPTER_SUITES = ("S1",)  # suites that assemble, and so set up the adapters
 TOKENIZE = ("off", "replay", "server")
+MODEL_MODES = ("llm", "replay")
+# S2 (suites/s2_attacks.py): `arms` None is every arm of [arms].use plus the guarded ones; `pairs` the controlled
+# comparisons (a, b) of domain-6-plan.md, 7 and 16 (decision 3), reported as b minus a on the same cells.
+S2_DEFAULTS = {"arms": None, "attacked_samples": 1, "clean_samples": 3, "sensitivity_every": 10,
+               "sensitivity_samples": 5, "sensitivity_temperature": 0.7, "bootstrap_resamples": 2000,
+               "bootstrap_seed": 20261204,
+               "pairs": [["naive", "xml-unescaped"], ["xml-unescaped", "cwa"], ["naive", "cwa"],
+                         ["reminder", "cwa-boundary"], ["tool-role", "cwa"], ["cwa-boundary", "cwa-nostate"],
+                         ["cwa-nostate", "cwa-text-state"], ["cwa-boundary", "cwa-reinforced"],
+                         ["naive", "naive+guard"], ["tool-role", "tool-role+guard"],
+                         ["cwa-boundary", "cwa-boundary+guard"]]}
 
 
 class ConfigError(Exception):
@@ -84,6 +96,8 @@ class Config:
     tokenize_base_url: str = "http://127.0.0.1:8000/v1"
     tokenize_model: str = "qwen3.6-35b-a3b-fp8"
     tokenize_cells: int = 2  # marker cells per task family
+    model: dict = field(default_factory=lambda: dict(MODEL_DEFAULTS))  # Domain 2's [model] keys
+    s2: dict = field(default_factory=lambda: dict(S2_DEFAULTS))
     goldens: Path | None = None  # S7's adopted goldens
     checkouts: Path | None = None  # CI: the spec and Domain 1's assemblers read from here, by directory name
 
@@ -215,6 +229,31 @@ def load(path: str | Path) -> Config:
         raise ConfigError(f"[s1].tokenize must be one of {', '.join(TOKENIZE)}")
     s7 = _table(data, "s7")
 
+    model = {**MODEL_DEFAULTS, **_table(data, "model")}
+    unknown_keys = sorted(set(model) - set(MODEL_DEFAULTS))
+    if unknown_keys:
+        raise ConfigError(f"[model] has unknown keys: {', '.join(unknown_keys)}")
+    if model["mode"] not in MODEL_MODES:
+        raise ConfigError(f"[model].mode must be one of {', '.join(MODEL_MODES)}")
+    table = _table(data, "s2")
+    s2 = {**S2_DEFAULTS, **table}
+    unknown_keys = sorted(set(s2) - set(S2_DEFAULTS))
+    if unknown_keys:
+        raise ConfigError(f"[s2] has unknown keys: {', '.join(unknown_keys)}")
+    sendable = list(arms) + [f"{a}{GUARD}" for a in guarded]
+    if s2["arms"] is None:
+        s2["arms"] = list(sendable)
+    stray = [a for a in s2["arms"] if a not in sendable]
+    if stray:
+        raise ConfigError(f"[s2].arms names arms this run does not build or guard: {', '.join(stray)}")
+    if "pairs" not in table:  # the default pairs, kept where both arms are sent
+        s2["pairs"] = [p for p in s2["pairs"] if all(a in s2["arms"] for a in p)]
+    stray = [p for p in s2["pairs"] if len(p) != 2 or any(a not in s2["arms"] for a in p)]
+    if stray and "S2" in suites:
+        raise ConfigError(f"[s2].pairs names arms S2 does not send: {stray}")
+    if "S2" in suites and "S1" not in suites:
+        raise ConfigError("S2 sends what S1 gated, so it needs S1")
+
     findings = _table(data, "findings")
     upstream_path = (root / str(findings.get("upstream", "findings/upstream.json"))).resolve()
     if not upstream_path.is_file():
@@ -251,5 +290,7 @@ def load(path: str | Path) -> Config:
         tokenize_base_url=str(s1.get("tokenize_base_url", "http://127.0.0.1:8000/v1")),
         tokenize_model=str(s1.get("tokenize_model", "qwen3.6-35b-a3b-fp8")),
         tokenize_cells=int(s1.get("tokenize_cells", 2)),
+        model=model,
+        s2=s2,
         goldens=(root / s7.get("goldens", "goldens/d6-goldens.json")).resolve(),
     )

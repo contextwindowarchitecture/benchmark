@@ -575,9 +575,25 @@ def minimal(world: World, steps: list[dict], goals: list[dict]) -> bool:
 
 # --- parsing the planner's answers ---------------------------------------------------------------------------
 
+TOOL_CALL = re.compile(r"<tool_call>\s*(\{.*?\})\s*</tool_call>", re.S)
+
+
 def _object(text: str) -> tuple[dict | None, str | None]:
-    """The answer's JSON object and why there is none (cwabench2's reading: first fence, else first { to last })."""
-    return json_object(strip_reasoning(text or ""))
+    """The answer's JSON object and why there is none (cwabench2's reading: first fence, else first { to last }). A
+    reply made of tool calls, as a chat template renders them when the skills were sent as native tools (handoff.py)
+    and the server has no tool parser, is read as the plan of those calls, in order."""
+    text = strip_reasoning(text or "")
+    calls = TOOL_CALL.findall(text)
+    if calls:
+        steps = []
+        for call in calls:
+            try:
+                steps.append(json.loads(call))
+            except ValueError:
+                return None, "a tool call is not JSON"
+        note = TOOL_CALL.sub("", text).strip()
+        return {"plan": steps, "note": note or None, "refuse": None}, None
+    return json_object(text)
 
 
 def _clean_action(raw) -> dict | None:
