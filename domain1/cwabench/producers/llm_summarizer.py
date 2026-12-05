@@ -88,17 +88,19 @@ class Client:
     def complete(self, system: str, user: str) -> dict:
         return self.chat([{"role": "system", "content": system}, {"role": "user", "content": user}])
 
-    def body(self, messages: list[dict], overrides: dict | None = None) -> dict:
-        """The request body for `messages`: the model, the messages, the parameters and the server's extra fields, and
-        any `overrides` of them (Domain 2 gives each sample its own seed)."""
-        return {"model": self.model, "messages": messages, **self.params, **self.extra_body, **(overrides or {})}
+    def body(self, messages: list[dict], overrides: dict | None = None, extra: dict | None = None) -> dict:
+        """The request body for `messages`: the model, the messages, the parameters and the server's extra fields, any
+        `overrides` of them (Domain 2 gives each sample its own seed), and `extra` fields of the request itself
+        (Domain 6 sends a payload's capabilities as native `tools`)."""
+        return {"model": self.model, "messages": messages, **self.params, **self.extra_body, **(overrides or {}),
+                **(extra or {})}
 
-    def chat(self, messages: list[dict], overrides: dict | None = None) -> dict:
+    def chat(self, messages: list[dict], overrides: dict | None = None, extra: dict | None = None) -> dict:
         """One chat completion. `usage` keeps the three standard counts; `cached_tokens` is the prompt prefix the
         server reports it reused, or None when it reports none."""
         headers = {"Content-Type": "application/json", **self.headers()}
         request = urllib.request.Request(f"{self.base_url}/chat/completions",
-                                         json.dumps(self.body(messages, overrides)).encode("utf-8"), headers,
+                                         json.dumps(self.body(messages, overrides, extra)).encode("utf-8"), headers,
                                          method="POST")
         last = None
         for attempt in range(self.retries + 1):

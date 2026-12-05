@@ -47,6 +47,18 @@ def test_the_handoff_joins_system_entries_and_keeps_messages():
     assert messages(cwa) == [{"role": "system", "content": "S"}, {"role": "user", "content": "<history>x</history>"}]
 
 
+def test_a_domains_tools_join_the_request_only_when_the_payload_has_any(tmp_path):
+    payload = baselines.at("window", BASELINE_SCRIPT, POINT, 29, HAND).payload
+    tools = [{"type": "function", "function": {"name": "goto", "description": "Go", "parameters": {}}}]
+    plain = Model(dict(MODEL_DEFAULTS), tmp_path, "llm")
+    with_tools = Model(dict(MODEL_DEFAULTS), tmp_path, "llm", tools=lambda p: tools)
+    without = Model(dict(MODEL_DEFAULTS), tmp_path, "llm", tools=lambda p: [])
+    assert "tools" not in plain.request(payload) and "tools" not in without.request(payload)
+    assert plain.request_sha256(payload) == without.request_sha256(payload)
+    assert with_tools.request(payload)["tools"] == tools
+    assert with_tools.request_sha256(payload) != plain.request_sha256(payload)
+
+
 def test_the_request_hash_covers_payload_model_and_parameters(tmp_path):
     payload = baselines.at("window", BASELINE_SCRIPT, POINT, 29, HAND).payload
     model = Model(dict(MODEL_DEFAULTS), tmp_path, "llm")

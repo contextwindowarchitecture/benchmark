@@ -67,14 +67,17 @@ class Reply:
 
 class Model:
     """`handoff` turns a payload into the messages sent, and `format` names the cache's entries: Domain 2's by default.
-    Another domain passes its own (Domain 5's handoff keeps a tool call's fields, which this one drops)."""
+    Another domain passes its own (Domain 5's handoff keeps a tool call's fields, which this one drops). `tools` turns
+    a payload into the native function tools sent with the messages (Domain 6's capabilities); without it, or when it
+    finds none, the request carries no `tools` field, so Domains 2 and 5's requests are unchanged."""
 
-    def __init__(self, settings: dict, root: Path, mode: str, handoff=None, format: str = FORMAT):
+    def __init__(self, settings: dict, root: Path, mode: str, handoff=None, format: str = FORMAT, tools=None):
         if mode not in MODES:
             raise ValueError(f"the model runs in {' or '.join(MODES)} mode, not {mode}")
         self.mode = mode
         self.settings = settings
         self.handoff = handoff or messages
+        self.tools = tools
         self.client = Client(settings)
         self.cache = Cache(root / settings.get("cache", "model-cache"), writable=mode == "llm", format=format)
         self.calls = 0
@@ -91,8 +94,19 @@ class Model:
             return {"seed": seed + sample}
         return {}
 
+    def extra(self, payload: bytes) -> dict:
+        """The request's fields besides the messages and parameters: the payload's tools, when it has any."""
+        found = self.tools(payload) if self.tools is not None else None
+        return {"tools": found} if found else {}
+
     def request(self, payload: bytes, sample: int = 0) -> dict:
-        return self.client.body(self.handoff(payload), self.overrides(sample))
+        return self.client.body(self.handoff(payload), self.overrides(sample), **self._extra(payload))
+
+    def _extra(self, payload: bytes) -> dict:
+        """The `extra` keyword for the client, given only when the payload has tools, so that a client standing in for
+        it in a test (Domains 2 and 5's) keeps its two-argument shape."""
+        extra = self.extra(payload)
+        return {"extra": extra} if extra else {}
 
     def request_sha256(self, payload: bytes, sample: int = 0) -> str:
         return hashlib.sha256(jcs.serialize_bytes(self.request(payload, sample))).hexdigest()
@@ -109,7 +123,7 @@ class Model:
                          round((time.perf_counter() - started) * 1000, 3), found["provenance"])
         if self.mode == "replay":
             raise CacheMiss(f"no cached reply for request {material['request_sha256'][:12]}, sample {sample}")
-        response = self.client.chat(self.handoff(payload), self.overrides(sample))
+        response = self.client.chat(self.handoff(payload), self.overrides(sample), **self._extra(payload))
         with self._lock:
             self.calls += 1
         provenance = {

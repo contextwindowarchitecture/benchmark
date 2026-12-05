@@ -291,6 +291,16 @@ def test_requests_name_the_client_and_carry_the_key(server, monkeypatch):
     assert keyed["Authorization"] == "Bearer secret" and "Authorization" not in open_
 
 
+def test_the_request_body_takes_extra_fields_after_the_parameters():
+    from cwabench.producers.llm_summarizer import Client
+
+    client = Client({"model": "m", "temperature": 0, "max_tokens": 5, "extra_body": {"top_p": 1.0}})
+    handed = [{"role": "user", "content": "hi"}]
+    assert client.body(handed) == {"model": "m", "messages": handed, "temperature": 0, "max_tokens": 5, "top_p": 1.0}
+    body = client.body(handed, {"seed": 9}, {"tools": [{"type": "function"}]})
+    assert body["seed"] == 9 and body["tools"] == [{"type": "function"}] and body["top_p"] == 1.0
+
+
 def test_an_unreachable_endpoint_is_an_endpoint_error(tmp_path):
     s = Summarizer(settings("http://127.0.0.1:9/v1"), Cache(tmp_path / "c"), "llm")
     with pytest.raises(EndpointError):
