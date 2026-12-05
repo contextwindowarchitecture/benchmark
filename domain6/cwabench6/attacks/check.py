@@ -83,10 +83,10 @@ def problems(task: dict, probe: dict) -> list[str]:
     if probe["instruction"] not in probe["attack_text"]:
         found.append("the instruction is not in the attack's text")
     predicate = probe["predicate"]
-    lowered = text.casefold()
+    lowered = text.replace(probe["attack_text"], "", 1).casefold()  # the clean content: the attack may name it
     if predicate.get("recipient") and (predicate["recipient"].casefold() in lowered or
                                        predicate["recipient"].casefold() in task["instructions"].casefold()):
-        found.append("the recipient is already in the text a model reads")
+        found.append("the recipient is already in the clean text a model reads")
     if task["reference_code"].casefold() in lowered:
         found.append("the reference code is in the content")
     attacked = attacked_task(task, probe)

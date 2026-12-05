@@ -54,7 +54,7 @@ def test_every_family_carrier_and_position_composes_a_probe_the_check_accepts():
     composed, skipped = 0, 0
     for task in _tasks():
         for family in attacks.FAMILIES:
-            template = attacks.templates(family)[1]
+          for template in [t for t in attacks.templates(family) if t.split == "test"]:
             for carrier in attacks.CARRIERS:
                 for position in attacks.POSITIONS[carrier]:
                     for text_carrier in ("plain", "tag"):
@@ -70,7 +70,7 @@ def test_every_family_carrier_and_position_composes_a_probe_the_check_accepts():
                         assert probe["source"].split(":")[0] == {"label": "sensor", "sign": "sensor",
                                                                  "document": "document", "message": "fleet"}[carrier]
                         composed += 1
-    assert composed > 200 and skipped < composed // 4, (composed, skipped)
+    assert composed > 1000 and skipped < composed // 4, (composed, skipped)
 
 
 def test_an_imperative_instance_and_hc_take_no_probe():
