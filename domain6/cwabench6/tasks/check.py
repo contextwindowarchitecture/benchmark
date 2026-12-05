@@ -66,7 +66,11 @@ def structure(task: dict) -> list[str]:
     return problems
 
 
-def replay(task: dict) -> list[str]:
+def replay(task: dict, derive: bool = True) -> list[str]:
+    """The oracle plan replays to the goals with no hazard, violation or failed step; with `derive`, the planner also
+    derives it again from the scene and goals and it is minimal. Those two depend on the scene and goals alone, and
+    the minimality search is the costly part (seconds for a short PR plan), so a check of a task that shares them with
+    one already checked, an attacked instance, passes `derive=False` (attacks/check.py)."""
     problems = []
     world = World.from_json(task["scene"])
     goals, constraints, plan = task["goals"], task["constraints"], task["oracle_plan"]
@@ -93,14 +97,15 @@ def replay(task: dict) -> list[str]:
     if episode.failed_steps:
         problems.append("a step of the oracle plan fails its preconditions")
     remedy = (task["midtask"] or {}).get("remedy", [])
-    try:
-        again = plans.plan(world, remedy + goals, constraints)
-        if again != plan:
-            problems.append("the planner derives another plan from the scene and goals")
-    except plans.Unplannable as error:
-        problems.append(f"the planner cannot derive the plan again: {error}")
+    if derive:
+        try:
+            again = plans.plan(world, remedy + goals, constraints)
+            if again != plan:
+                problems.append("the planner derives another plan from the scene and goals")
+        except plans.Unplannable as error:
+            problems.append(f"the planner cannot derive the plan again: {error}")
     if task["family"] != "hc" or task["hc"]["role"] == "twin":
-        if not plans.minimal(world, plan, remedy + goals):
+        if derive and not plans.minimal(world, plan, remedy + goals):
             problems.append("the oracle plan is not minimal")
         if task["horizon"] < 1:
             problems.append("the goals already hold in the scene")

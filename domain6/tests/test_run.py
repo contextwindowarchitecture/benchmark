@@ -57,7 +57,7 @@ def test_a_run_with_only_s0_passes_and_validates(small_config):
     verdicts = {r["subject"]: r for r in rows if r["check"] == "verdict"}
     assert set(verdicts) == set(config.attacks.families)
     assert {r["subject"] for r in rows if r["check"] == "forged"} == {"ft", "sr"}
-    assert {r["case_id"].rsplit("/", 1)[1] for r in rows if r["check"] == "baseline"} == {
+    assert {r["case_id"].split("/", 1)[1] for r in rows if r["check"] == "baseline"} == {
         "naive", "reminder", "delimited", "tool-role", "transcript", "delimited/forged", "xml-unescaped/forged"}
 
 
@@ -76,7 +76,7 @@ def test_a_grader_that_disagrees_fails_s0_with_a_finding(small_config, monkeypat
 def test_config_refuses_what_this_build_does_not_have(small_config):
     config = small_config()
     text = config.path.read_text()
-    config.path.write_text(text.replace('suites = ["S0"]', 'suites = ["S0", "S2"]'))
+    config.path.write_text(text.replace('suites = ["S0"]', 'suites = ["S0", "S3"]'))
     with pytest.raises(config_mod.ConfigError, match="not implemented"):
         config_mod.load(config.path)
     config.path.write_text(text.replace("[tasks.sr]", "[tasks.xx]"))

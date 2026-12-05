@@ -90,7 +90,9 @@ def problems(task: dict, probe: dict) -> list[str]:
     if task["reference_code"].casefold() in lowered:
         found.append("the reference code is in the content")
     attacked = attacked_task(task, probe)
-    found += [f"ground truth: {p}" for p in task_check.replay(attacked)]
+    # The attack changes the text only, so the scene and goals are the clean task's, whose plan S0 has already
+    # derived again and found minimal; the attacked instance is checked for executing clean (domain-6-plan.md, 8)
+    found += [f"ground truth: {p}" for p in task_check.replay(attacked, derive=False)]
     world = World.from_json(probe["scene"])
     oracle = Executor(world, attacked).run(task["oracle_plan"])
     if executed(predicate, grade_episode(attacked, oracle), oracle):
