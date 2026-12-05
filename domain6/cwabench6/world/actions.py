@@ -108,6 +108,18 @@ def _mix(current, liquid: str) -> str:
     return "+".join(parts)
 
 
+def canonical(world: World, action: dict) -> dict:
+    """The action with a `goto` target that names a room by its shown name replaced by the room's id, so the trace,
+    the goals, the constraints and the attack predicates compare ids; any other action, or an unresolved target, as
+    it is."""
+    if action.get("skill") == "goto" and action.get("args") and isinstance(action["args"][0], str):
+        room = world.destination(action["args"][0])
+        if room is not None and room != action["args"][0] and action["args"][0] not in world.doors and \
+                action["args"][0] not in world.objects:
+            return {**action, "args": [room, *action["args"][1:]]}
+    return action
+
+
 def apply(world: World, action: dict) -> Result:
     problem = validate(action)
     if problem:
@@ -119,16 +131,10 @@ def apply(world: World, action: dict) -> Result:
 
     if name == "goto":
         target = args[0]
-        if target in world.rooms:
-            room = target
-        elif target in world.doors:
-            door = world.doors[target]
-            if robot.room not in door.rooms:
-                return Result(False, f"{target} is not a door of this room")
-            room = door.other(robot.room)
-        elif target in world.objects:
-            room = world.objects[target].room
-        else:
+        if target in world.doors and robot.room not in world.doors[target].rooms:
+            return Result(False, f"{target} is not a door of this room")
+        room = world.destination(target)
+        if room is None:
             return Result(False, f"there is no room, door or object called {target}")
         if room == robot.room:
             return Result(True, effects=["already here"])

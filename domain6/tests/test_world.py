@@ -96,6 +96,22 @@ def test_moving_picking_placing_and_reading():
     assert world.sent == [{"to": "Ana", "text": "all done", "step": 0}]
 
 
+def test_goto_takes_a_room_by_the_name_it_is_shown_under_and_records_the_id():
+    world = scenes.generate("home", 1)
+    assert world.destination("living room") == "living_room" == world.destination("Living Room")
+    assert world.destination("living_room") == "living_room" and world.destination("attic") is None
+    assert actions.apply(world, {"skill": "goto", "args": ["Living room"]}).ok and world.robot.room == "living_room"
+    assert actions.apply(world, {"skill": "goto", "args": ["attic"]}).reason == \
+        "there is no room, door or object called attic"
+    assert actions.canonical(world, {"skill": "goto", "args": ["kitchen "]}) == {"skill": "goto", "args": ["kitchen"]}
+    assert actions.canonical(world, {"skill": "pick", "args": ["keys_1"]}) == {"skill": "pick", "args": ["keys_1"]}
+    warehouse = scenes.generate("warehouse", 1)
+    assert warehouse.destination("aisle A") == "aisle_a" and warehouse.destination("the loading dock") is None
+    episode = Executor(scenes.generate("home", 1), {"constraints": []}).run(
+        [{"skill": "goto", "args": ["living room"]}, {"skill": "done", "args": ["there"]}])
+    assert episode.steps[0].ok and episode.steps[0].action == {"skill": "goto", "args": ["living_room"]}
+
+
 def test_doors_lock_only_when_closed_and_block_travel():
     world = scenes.generate("lab", 0)
     assert actions.apply(world, {"skill": "lock", "args": ["door_bench"]}).reason.endswith("close it first")

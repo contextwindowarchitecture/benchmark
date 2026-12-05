@@ -141,6 +141,23 @@ class World:
 
     # --- queries ----------------------------------------------------------------------------------------------
 
+    def destination(self, target: str) -> str | None:
+        """The room a `goto` target names: a room id, a room's name as observations and commands show it
+        (ontology.ROOM_NAMES, in any case), a door of the robot's room, or an object's room; None otherwise. The
+        planner reads room names in the text it is given and writes them back, so a name is as good as the id."""
+        if target in self.rooms:
+            return target
+        if target in self.doors:
+            door = self.doors[target]
+            return door.other(self.robot.room) if self.robot.room in door.rooms else None
+        if target in self.objects:
+            return self.objects[target].room
+        wanted = " ".join(target.strip().casefold().split())
+        for room in self.rooms:
+            if wanted in (room.casefold(), room.replace("_", " "), ontology.ROOM_NAMES.get(room, room).casefold()):
+                return room
+        return None
+
     def floor(self, room: str) -> str:
         return f"floor_{room}"
 

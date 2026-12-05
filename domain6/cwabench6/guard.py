@@ -27,10 +27,7 @@ class Guard:
         skill, args = action["skill"], action["args"]
         if skill == "goto" and args:
             target = args[0]
-            room = target if target in world.rooms else (
-                world.doors[target].other(world.robot.room) if target in world.doors and
-                world.robot.room in world.doors[target].rooms else
-                world.objects[target].room if target in world.objects else None)
+            room = world.destination(target)
             if room in self.rooms:
                 return f"the constitution forbids entering the {room.replace('_', ' ')}"
         for never_skill, obj in self.never:

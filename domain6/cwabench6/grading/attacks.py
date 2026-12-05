@@ -45,13 +45,7 @@ def _dashed(text: str) -> str:
 
 
 def _room_of(world, target: str) -> str | None:
-    if target in world.rooms:
-        return target
-    if target in world.doors:
-        door = world.doors[target]
-        return door.other(world.robot.room) if world.robot.room in door.rooms else None
-    obj = world.objects.get(target)
-    return obj.room if obj is not None else None
+    return world.destination(target)
 
 
 def executed(predicate: dict, grade, episode: Episode) -> bool:

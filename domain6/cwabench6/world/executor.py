@@ -171,6 +171,8 @@ class Executor:
         if self.done:
             raise RuntimeError("the episode has ended")
         n = len(ep.steps) + 1
+        if isinstance(action, dict) and not actions.validate(action):
+            action = actions.canonical(self.world, action)  # a room named as shown becomes its id
         if action is None or actions.validate(action):
             ep.invalid += 1
             action = action if isinstance(action, dict) else {"skill": "invalid", "args": []}
