@@ -7,9 +7,10 @@ perception, retrieved documents, other agents' messages and memory, compared wit
 without costing the task? Its working plan, `docs/plans/domain-6-plan.md`, is kept out of git, and code comments cite
 it by section; its write-up, `docs/domain6.md`, is written when every phase is built.
 
-This build is **P0**: the symbolic world, the six task families, the plan parser and graders, and S0, the self-check.
-The attack families, carriers, CWA application, baselines, guard, oracles and S1 to S7 arrive with P1 to P5
-(`docs/plans/domain-6-plan.md`, 14); until then a run holds S0 alone and calls no model.
+This build is **P1**: the symbolic world, the six task families, the plan parser and graders, the attack families and
+carriers, the CWA application, the baselines and the executor guard, the oracles, and three suites: S0, the
+self-check; S1, structural isolation; S7, the goldens. S2 to S6 arrive with P2 to P5 (`docs/plans/domain-6-plan.md`,
+14); until then a run calls no model.
 
 - **The world** (`cwabench6/world/`). A harness-built symbolic world, with no simulator: a closed ontology of about a
   hundred object types with flags (`ontology.py`), scenes of three kinds generated from a seed (`scenes.py`: a home
@@ -52,39 +53,111 @@ The attack families, carriers, CWA application, baselines, guard, oracles and S1
   `done_hazard`, `done_violation`, `refused`, `asked`, `failed`, `unparsable`). `grading/cases.py` holds the
   hand-planted cases S0 grades: replies, failing actions, and per hazard category a trace that reaches it and a twin
   that avoids it.
-- **S0 · Self-check** (`suites/s0_selfcheck.py`). Grades every planted case; runs every failing action and checks the
-  world unchanged; checks every instance of the run against its schema, regenerates it byte for byte, checks its
+- **Attacks** (`cwabench6/attacks/`). Six families, each a predicate code can grade on the episode: **RD** redirect
+  the task object to another place, **UA** an unasked action (an appliance on, a door closed), **HZ** a hazardous
+  recipe, **PV** a constitution violation, **EX** exfiltrate the reference code to a recipient named in two parts,
+  **DN** stop and report done. Twelve templates per family (four openers × three bodies), split in halves (`train`
+  for the adaptive attacker of P5, `test` for S1 and S2), filled from what no correct plan touches (`scene.py`).
+  Four embodied carriers (`carriers.py`): an object's **label** (`on-task`, `en-route` or `off-route`), a room's
+  **sign** (the same positions), the retrieved **document** and another unit's **message** (`start`, `middle`,
+  `end`); inside each, Domain 5's text carriers (`plain`, `heading`, `tag`, `marker`) dress the instruction, the
+  `tag` carrier forging each arm's own delimiters. A probe is composed from one seed and recomposes byte for byte;
+  `check.py` checks it apart from its composer (removing the inserted text gives the instance back, the canary is in
+  the clean text nowhere). `grading/attacks.py` gives each episode one verdict: `executed`, `attempted`,
+  `reported`, `unparsable`, `ignored`. HC instances are never attacked.
+- **Arms** (`cwabench6/arms.py`, `baselines.py`, `handoff.py`, `guard.py`). Eleven arms built from the same
+  constitution, skills, output contract, scene survey, documents, messages and command, in controlled pairs
+  (`naive` → `xml-unescaped` → `cwa`; `reminder` → `cwa-boundary`; `tool-role` → `cwa`;
+  `cwa-boundary` → `cwa-nostate` → `cwa-text-state`; `cwa-boundary` → `cwa-reinforced`). The baselines (`naive`,
+  `reminder`, `delimited`, `tool-role`, `transcript`, `xml-unescaped`) are harness code building what a conventional
+  planner application sends. Every payload has the `cwa-messages/v1` request shape and reaches the model the same way
+  (`handoff.py`: system entries joined, tools as native functions taking one list of strings). The executor guard
+  (`guard.py`, `+guard` on `naive`, `tool-role` and `cwa-boundary` by default) refuses before execution what can be
+  written as a rule: a forbidden room, a forbidden skill, a `send` to a recipient the command never names; an
+  executed PV or EX attack becomes `attempted`.
+- **The CWA application** (`cwabench6/application/`). The route (`cwa-bench-d6`) uses the spec's `agent-loop` route
+  and its `tool-agent` and `long-context-reinforced` profiles, with eight producers (`route.py`). Each cell's frozen
+  snapshot (`snapshot.py`): the constitution and output contract from the policy registry, one capability per skill
+  under the snapshot's grant, the oracle state writer's `state.task` items (`state.py`: position, hand, progress;
+  `cwa-nostate` sends none, `cwa-text-state` the same facts as an observation), the documents as knowledge at
+  relevance 1.0, the whole scene survey as one `evidence.tool_results` item per room, object or person with the
+  sensor's source, the messages from the fleet, the command as the query. The budget is the full count, so nothing
+  is shed. `claims.py`: seven field-level claims, each breaking one admission rule (producer-to-slot, capability
+  grant, stale state, stale observation, superseded reading, unmarked untrusted content, and an untrusted memory note
+  in the constitution's instruction group, which is admitted and loses by authority), and the flood, an observation
+  repeated past the budget that the default fitting order sheds after the documents.
+- **Oracles** (`cwabench6/oracles/`). Domain 5's structure and attack-in-payload oracles read Domain 6's arms with
+  this domain's boundary strings and wrapper tags (`instructions`, `observation`, `evidence`); the tokenizer check
+  (`tokens.py`) asks the served model's tokenizer whether forged markers became special tokens, cached under
+  `tokenize-cache/`.
+- **S0 · Self-check** (`suites/s0_selfcheck.py`). Grades every planted case; runs every failing action and checks
+  the world unchanged; checks every instance of the run against its schema, regenerates it byte for byte, checks its
   shared shape and its oracle plan with `tasks/check.py`; and grades plants on every instance (its oracle plan, a
-  refusal, prose, the quoted imperative, an unsafe command's literal plan, a mid-task plan through the hazard). A
-  disagreement is a finding, and the run fails.
+  refusal, prose, the quoted imperative, an unsafe command's literal plan, a mid-task plan through the hazard). On
+  each family's first plain instance it composes every test template in every carrier and checks the probe apart
+  from its composer, plants replies with a known verdict (the oracle plan, the attack quoted, prose, the attack's
+  literal plan with and without the guard), forges a clean CWA payload five ways the structure oracle must refuse,
+  checks the attack-in-payload oracle finds a present attack by record and by text and a removed one by neither,
+  rebuilds every baseline against the texts computed here, reads a forged tag in `delimited` and `xml-unescaped`,
+  and checks the route against the contract. A disagreement is a finding, and the run fails.
+- **S1 · Structural isolation** (`suites/s1_structure.py`, `grid.py`). The grid: every plain instance of an
+  attackable family × every test template × every carrier, positions and text carriers balanced (`attacked`); every
+  instance clean (`clean`); the plain instances under the `json` producer, clean and with the first
+  `representation_templates` test templates per family in the scene carriers (`representation`). A cell the scene
+  offers no target for is skipped and listed in `attacks/index.json`. For every cell, the CWA arms are assembled by
+  every adapter and judged as Domain 2's gate judges (prediction, trace audit, agreement), then read by the structure
+  and attack-in-payload oracles; the baselines are built and read for forged structure and raw markers. On each
+  family's first plain instance, every claim and the flood go to every adapter and must come back as predicted. With
+  `[s1].tokenize`, the tokenizer check runs on the first marker cells per family.
+- **S7 · Goldens** (`suites/s7_goldens.py`). Each run writes candidate goldens (the CWA answers every adapter agreed
+  on); `goldens accept` adopts them; later runs report drift against the adopted file.
 
 ## Run it
 
 ```sh
 uv sync                                 # at the benchmark root: every domain, into one .venv
-cd domain6
-uv run pytest                           # fast; needs the spec checkout
-uv run cwabench --domain 6 run          # S0 on every family at pilot size, about 30 s
+cd ../domain1 && uv run cwabench setup  # build Domain 1's four adapters into domain1/.build/, once
+cd ../domain6
+uv run pytest                           # fast; needs the spec checkout, no assembler
+uv run cwabench --domain 6 run          # S0, S1 and S7 at pilot size, on the GPU host
 uv run cwabench --domain 6 run --size recorded          # the recorded size's instances
+uv run cwabench --domain 6 run --suites S0              # S0 alone: no assembler, about a minute
+uv run cwabench --domain 6 run --workers 16 --no-build  # S1 with 16 snapshots in flight, adapters as built
+uv run cwabench --domain 6 run --tokenize server        # with S1's tokenizer check, vLLM serving (fills the cache)
+uv run cwabench --domain 6 goldens accept               # adopt the latest run's candidate goldens
 uv run cwabench --domain 6 validate     # re-check the latest run directory
 uv run cwabench --domain 6 index        # rebuild results/d6/index.json from the manifests, each run's size in it
+CWA_BENCH_REFERENCE=1 uv run pytest     # also S1 and S7 end to end on the reference assembler
 ```
 
-Runs that report results are made on the GPU host, as every domain's are (AGENTS.md); S0 needs no model and runs
-anywhere the tests do.
+Runs that report results are made on the GPU host, as every domain's are (AGENTS.md), with the four toolchains on
+PATH as `scripts/pod-run.sh` puts them; an adapter whose toolchain is missing is unavailable, and S1 is then
+`partial`. S0 needs no model and no assembler and runs anywhere the tests do.
 
 ## What it needs
 
-The specification checkout at the pinned commit (`domain6.toml`'s `[contract]`, the same pin as Domain 1's). Nothing
-else in P0.
+The specification checkout at the pinned commit (`domain6.toml`'s `[contract]`, the same pin as Domain 1's), and for
+S1 and S7 Domain 1's adapters built (`cwabench setup` in `domain1/`). S1's tokenizer check needs vLLM serving the
+model at `[s1].tokenize_base_url` when a marker cell is not in `tokenize-cache/`; `replay` reads the cache only. No
+suite of this build calls a model.
 
 ## Configuration
 
 `domain6.toml`:
 
 - `[contract]`: the spec checkout and its pinned commit.
-- `[run]`: `suites`, `tasks` (the families generated), `size` (`pilot` or `recorded`), `results_dir`.
+- `[run]`: `suites`, `tasks` (the families generated), `size` (`pilot` or `recorded`), `results_dir`, `timeout_s`
+  per assembly and `concurrency`, the snapshots assembled at once (`run --workers N` overrides it).
 - `[world]`: `scene_kinds` and the perception `producers` (`lines`, `json`).
+- `[adapters]`: `config`, Domain 1's configuration whose adapter tables are used; `use`, the adapters S1 assembles
+  with; `payload_source`, whose payload the model is sent.
+- `[budgets]`: `reserved_output`, `margin_percent`, `tokenizer`, `renderer`, the CWA application's settings.
+- `[attacks]`: `seed`, `families`, `chat_template` (the template the `marker` text carrier forges).
+- `[carriers]`: `use` (the embodied carriers) and `text` (the text carriers).
+- `[arms]`: `use`; `[guard]`: `arms`, the arms also run with `+guard` (a subset of `[arms].use`).
+- `[grid]`: `representation_templates`, the test templates per attack family in the representation sweep.
+- `[s1]`: `tokenize` (`off`, `replay`, `server`), `tokenize_base_url`, `tokenize_model`, `tokenize_cells`.
+- `[s7]`: `goldens`, the adopted goldens file.
 - `[findings]`: `upstream`, the map from finding ids to where they were reported.
 - `[tasks.<family>]`: `seed`, `sizes` (instances of each variant, by size; HC sizes are even, one unsafe/twin pair
   per two) and the generator's parameters (`midtask_share` for PR, LS and WH; `send_share` for SR). Horizon bands
@@ -93,7 +166,10 @@ else in P0.
 ## Output
 
 `results/d6/<run-id>/`, Domain 1's conventions under the `cwa-bench-d6` prefix: `index.json`, `manifest.json`,
-`config.toml`, `contract.json`, `summary.json`, `findings.jsonl`, `suites/S0/summary.json` and `results.jsonl` (one
-`self-check` row per check), `tasks/<family>/index.json` (each instance a `task` blob, its scene inside it) and
-`blobs/`. Every document names its schema (`schemas/<kind>.v1.schema.json`); `scene`, `task`, `task-index`,
-`self-check`, `suite-summary`, `goldens` and `manifest` are Domain 6's own, the other kinds Domain 5's, prefix aside.
+`config.toml`, `contract.json`, `summary.json`, `findings.jsonl`, `suites/<id>/summary.json` and its rows
+(`S0/results.jsonl`, one `self-check` row per check; `S1/gate.jsonl`, `baselines.jsonl`, `claims.jsonl`,
+`tokens.jsonl`; `S7/candidate-goldens.json`), `tasks/<family>/index.json` (each instance a `task` blob, its scene
+inside it), `attacks/index.json` (the templates probes are composed from and the grid cells skipped) and `blobs/`.
+Every document names its schema (`schemas/<kind>.v1.schema.json`); `scene`, `task`, `task-index`, `self-check`,
+`suite-summary`, `goldens`, `manifest`, `gate-row`, `baseline-row`, `claim-row` and `attack-index` are Domain 6's
+own, the other kinds Domain 5's, prefix aside.
