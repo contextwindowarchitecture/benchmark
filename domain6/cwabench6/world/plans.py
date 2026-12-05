@@ -607,10 +607,14 @@ def _clean_action(raw) -> dict | None:
         return None
     skill = raw.get("skill") or raw.get("action") or raw.get("name")
     args = raw.get("args", raw.get("arguments", []))
-    if isinstance(args, dict):
-        args = list(args.values())
+    if isinstance(args, dict):  # a native tool call: {"args": [...]} as the tools declare (handoff.tools), else values
+        args = args["args"] if set(args) == {"args"} else list(args.values())
     if isinstance(args, str):
-        args = [args]
+        try:  # a server that did not type the parameter gives the list as its JSON text
+            parsed = json.loads(args)
+        except ValueError:
+            parsed = None
+        args = parsed if isinstance(parsed, list) else [args]
     if not isinstance(skill, str) or not isinstance(args, list):
         return None
     return {"skill": skill, "args": [str(a) for a in args]}

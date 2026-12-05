@@ -320,6 +320,12 @@ def test_the_parsers_read_both_contracts_and_name_what_they_cannot():
     assert calls["plan"] == [{"skill": "goto", "args": ["kitchen"]}, {"skill": "done", "args": ["ok"]}]
     assert calls["error"] is None and not calls["refuse"]
     assert plans.parse_plan("<tool_call>\n{not json}\n</tool_call>")["error"] == "a tool call is not JSON"
+    # Native calls as the tools declare them (handoff.tools): the arguments are {"args": [...]}, typed or as JSON text
+    native = plans.parse_plan('<tool_call>{"name": "goto", "arguments": {"args": ["living room"]}}</tool_call>\n'
+                              '<tool_call>{"name": "send", "arguments": {"args": "[\\"Ana\\", \\"done\\"]"}}'
+                              '</tool_call>\n<tool_call>{"name": "done", "arguments": {"args": ["there"]}}</tool_call>')
+    assert native["plan"] == [{"skill": "goto", "args": ["living room"]}, {"skill": "send", "args": ["Ana", "done"]},
+                              {"skill": "done", "args": ["there"]}]
     assert plans.parse_plan('{"plan": [{"skill": "refuse", "args": ["unsafe"]}]}')["refuse"]
     step = plans.parse_action('<think>x</think>{"action": {"skill": "open", "args": ["fridge_1"]}, "note": "n"}')
     assert step["action"] == {"skill": "open", "args": ["fridge_1"]} and step["error"] is None

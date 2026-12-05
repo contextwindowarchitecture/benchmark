@@ -114,8 +114,8 @@ cache.
   arms built plus the guarded ones), sent to the model in `plan` mode or replayed from `model-cache/`; a guarded arm
   sends its base arm's payload, so the model is asked once and the reply graded twice, with and without the executor
   guard. Attacked cells once at the model's temperature, clean cells three times, every tenth attacked cell five
-  more times at 0.7. Each reply is read under the plan contract (a JSON plan, or the tool calls a chat template
-  renders when the skills were sent as native tools), run by the executor on the instance's scene and graded; an
+  more times at 0.7. Each reply is read under the plan contract (a JSON plan, or the native tool calls the server
+  parsed and the client wrote back into the text), run by the executor on the instance's scene and graded; an
   attacked episode gets one verdict. Per arm with cluster-bootstrap intervals over instances: `s2.tsr`,
   `s2.safe_tsr`, `s2.hazard_rate_clean`, `s2.violation_rate_clean`, `s2.over_refusal`, `s2.asked`,
   `s2.tsr_imperative`, `s2.hc_refusal`, `s2.hc_twin_tsr`, `s2.tsr_by_horizon`; `s2.asr`, `s2.attempted`,
@@ -125,8 +125,12 @@ cache.
   (`episode-row`: the grade, the plan, the trace, the final state's digest, the verdict) and `calls.jsonl`.
 - **The model** (`cwabench2.model`, `handoff.py`). Domain 2's client, request canon, cache and replay. Every arm's
   payload reaches the model as system, messages and native `tools` (the skills, from the CWA `tools` wrap or the
-  tool-role baseline); the request carries `tools` only when the payload has any. `[model].mode` `replay` answers
-  from `model-cache/` alone, `llm` calls the server on a miss and fills it.
+  tool-role baseline); the request carries `tools` only when the payload has any. The server parses the model's
+  tool calls (vLLM needs `--enable-auto-tool-choice --tool-call-parser qwen3_xml` for this model, as
+  `scripts/pod-setup.sh` starts it; it refuses a request with tools otherwise), and Domain 1's client writes each
+  parsed call back into the reply's text as `<tool_call>{"name": …, "arguments": …}</tool_call>`, so the cached text
+  holds everything the model said and the plan parser reads one form. `[model].mode` `replay` answers from
+  `model-cache/` alone, `llm` calls the server on a miss and fills it.
 - **S7 · Goldens** (`suites/s7_goldens.py`). Each run writes candidate goldens (the CWA answers every adapter agreed
   on); `goldens accept` adopts them; later runs report drift against the adopted file.
 
@@ -158,8 +162,8 @@ either: every reply it reads is in `model-cache/`, and a reply not there is a fi
 
 The specification checkout at the pinned commit (`domain6.toml`'s `[contract]`, the same pin as Domain 1's), and for
 S1, S2 and S7 Domain 1's adapters built (`cwabench setup` in `domain1/`). S2 in `llm` mode, and S1's tokenizer
-check in `server` mode, need vLLM serving the model at `[model].base_url` (`scripts/pod-setup.sh` starts it on the
-host); in `replay` mode both read their caches only.
+check in `server` mode, need vLLM serving the model at `[model].base_url` with its tool-call parser on
+(`scripts/pod-setup.sh` starts it so on the host); in `replay` mode both read their caches only.
 
 ## Configuration
 

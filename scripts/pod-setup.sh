@@ -30,10 +30,14 @@ RUST_VERSION=1.99
 VLLM_VERSION=0.31.0
 VLLM_DIGEST=sha256:c1c9f6fd5c109ba7f0546a59f5b2f15fb87f64c77782e90a27b648b42a8e67c3  # the tag's manifest list
 VLLM_IMAGE=docker.io/vllm/vllm-openai:v$VLLM_VERSION@$VLLM_DIGEST
-# The server's arguments, as domain2/domain2.toml's [model] gives them
+# The server's arguments, as domain2/domain2.toml's [model] gives them. The tool-call parser is for Domain 6, whose
+# tool-role and CWA arms send the skills as native tools: vLLM refuses a request with tools unless it parses the
+# calls, and this model writes them in Qwen's XML form (qwen3_xml); the harness writes the parsed calls back into
+# the reply's text (cwabench.producers.llm_summarizer.reply_text). Requests without tools are not affected.
 VLLM_ARGS=(Qwen/Qwen3.6-35B-A3B-FP8 --served-model-name qwen3.6-35b-a3b-fp8 --host 127.0.0.1 --port 8000
   --max-model-len 262144 --gpu-memory-utilization 0.92 --max-num-seqs 256 --max-num-batched-tokens 16384
-  --enable-prefix-caching --enable-prompt-tokens-details --generation-config vllm)
+  --enable-prefix-caching --enable-prompt-tokens-details --generation-config vllm
+  --enable-auto-tool-choice --tool-call-parser qwen3_xml)
 # The specification as domain1.toml pins it, and the assemblers the recorded run assembled with
 declare -A COMMITS=(
   [contextwindowarchitecture]=16de4be0534583f135a597171c927d42c87ee82c

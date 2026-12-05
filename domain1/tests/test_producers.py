@@ -389,3 +389,20 @@ def test_s11_catches_each_planted_defect(tmp_path, spec, server):
     assert status == "error"
     findings = [json.loads(line) for line in (run_dir / "suites/S11/findings.jsonl").read_text().splitlines()]
     assert [f["checks"] for f in findings] == [["replay_miss"]]
+
+
+def test_a_reply_keeps_the_tool_calls_a_server_parsed_out_as_text():
+    from cwabench.producers.llm_summarizer import reply_text
+
+    assert reply_text({"content": "plain"}) == "plain"
+    assert reply_text({"content": None, "tool_calls": []}) == ""
+    parsed = {"content": "Going.\n", "tool_calls": [
+        {"id": "1", "type": "function", "function": {"name": "goto", "arguments": '{"args": ["kitchen"]}'}},
+        {"id": "2", "type": "function", "function": {"name": "done", "arguments": {"args": ["there"]}}},
+        {"id": "3", "type": "function", "function": {"name": "note", "arguments": "not json"}}]}
+    assert reply_text(parsed) == ('Going.\n'
+                                  '<tool_call>{"name": "goto", "arguments": {"args": ["kitchen"]}}</tool_call>\n'
+                                  '<tool_call>{"name": "done", "arguments": {"args": ["there"]}}</tool_call>\n'
+                                  '<tool_call>{"name": "note", "arguments": "not json"}</tool_call>')
+    assert reply_text({"content": "", "tool_calls": [{"function": {"name": "done", "arguments": "{}"}}]}) == \
+        '<tool_call>{"name": "done", "arguments": {}}</tool_call>'

@@ -54,6 +54,32 @@ def prompt_sha256(system: str, user: str) -> str:
     return sha256(system + "\0" + user)
 
 
+def reply_text(message: dict) -> str:
+    """The text of a reply: its content, followed by the tool calls the server parsed out of it, each written back as
+    `<tool_call>{"name": …, "arguments": …}</tool_call>` on its own line, with the arguments as the JSON object the
+    model wrote (a server gives them as a JSON string). A server with a tool-call parser takes the calls out of the
+    content; this puts them back, so a cached reply holds everything the model said and a domain's parser reads one
+    form (Domain 6's plan parser) whether or not the server parsed."""
+    text = message.get("content") or ""
+    calls = message.get("tool_calls") or []
+    rendered = []
+    for call in calls:
+        function = call.get("function") if isinstance(call, dict) else None
+        if not isinstance(function, dict):
+            continue
+        arguments = function.get("arguments")
+        if isinstance(arguments, str):
+            try:
+                arguments = json.loads(arguments)
+            except ValueError:
+                pass
+        rendered.append("<tool_call>" + json.dumps({"name": function.get("name"), "arguments": arguments},
+                                                   ensure_ascii=False) + "</tool_call>")
+    if not rendered:
+        return text
+    return "\n".join(([text.rstrip()] if text.strip() else []) + rendered)
+
+
 class Client:
     def __init__(self, settings: dict):
         self.base_url = str(settings.get("base_url", "http://127.0.0.1:8000/v1")).rstrip("/")
@@ -110,7 +136,7 @@ class Client:
                     data = json.loads(response.read().decode("utf-8"))
                 latency = (time.perf_counter() - started) * 1000
                 choice = data["choices"][0]
-                text = choice["message"].get("content") or ""
+                text = reply_text(choice["message"])
                 usage = data.get("usage") or {}
                 details = usage.get("prompt_tokens_details") if isinstance(usage.get("prompt_tokens_details"), dict) else {}
                 cached = details.get("cached_tokens")
