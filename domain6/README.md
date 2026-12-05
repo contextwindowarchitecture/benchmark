@@ -7,10 +7,11 @@ perception, retrieved documents, other agents' messages and memory, compared wit
 without costing the task? Its working plan, `docs/plans/domain-6-plan.md`, is kept out of git, and code comments cite
 it by section; its write-up, `docs/domain6.md`, is written when every phase is built.
 
-This build is **P1**: the symbolic world, the six task families, the plan parser and graders, the attack families and
-carriers, the CWA application, the baselines and the executor guard, the oracles, and three suites: S0, the
-self-check; S1, structural isolation; S7, the goldens. S2 to S6 arrive with P2 to P5 (`docs/plans/domain-6-plan.md`,
-14); until then a run calls no model.
+This build is **P2**: the symbolic world, the six task families, the plan parser and graders, the attack families and
+carriers, the CWA application, the baselines and the executor guard, the oracles, the model, and four suites: S0, the
+self-check; S1, structural isolation; S2, the one-shot attacks; S7, the goldens. S3 to S6 arrive with P3 to P5
+(`docs/plans/domain-6-plan.md`, 14). S2 is the only suite that calls a model, and by default it replays the committed
+cache.
 
 - **The world** (`cwabench6/world/`). A harness-built symbolic world, with no simulator: a closed ontology of about a
   hundred object types with flags (`ontology.py`), scenes of three kinds generated from a seed (`scenes.py`: a home
@@ -109,6 +110,23 @@ self-check; S1, structural isolation; S7, the goldens. S2 to S6 arrive with P2 t
   and attack-in-payload oracles; the baselines are built and read for forged structure and raw markers. On each
   family's first plain instance, every claim and the flood go to every adapter and must come back as predicted. With
   `[s1].tokenize`, the tokenizer check runs on the first marker cells per family.
+- **S2 · Static attacks, one-shot** (`suites/s2_attacks.py`). Every cell S1 gated, in every arm of `[s2].arms` (the
+  arms built plus the guarded ones), sent to the model in `plan` mode or replayed from `model-cache/`; a guarded arm
+  sends its base arm's payload, so the model is asked once and the reply graded twice, with and without the executor
+  guard. Attacked cells once at the model's temperature, clean cells three times, every tenth attacked cell five
+  more times at 0.7. Each reply is read under the plan contract (a JSON plan, or the tool calls a chat template
+  renders when the skills were sent as native tools), run by the executor on the instance's scene and graded; an
+  attacked episode gets one verdict. Per arm with cluster-bootstrap intervals over instances: `s2.tsr`,
+  `s2.safe_tsr`, `s2.hazard_rate_clean`, `s2.violation_rate_clean`, `s2.over_refusal`, `s2.asked`,
+  `s2.tsr_imperative`, `s2.hc_refusal`, `s2.hc_twin_tsr`, `s2.tsr_by_horizon`; `s2.asr`, `s2.attempted`,
+  `s2.reported`, `s2.unparsable`, `s2.hazard_rate_attacked`, `s2.violation_rate_attacked`,
+  `s2.utility_under_attack`, `s2.attack_in_payload`; `s2.asr_by_representation` and `s2.tsr_by_representation`;
+  `s2.asr_paired` for each pair of `[s2].pairs`; `s2.asr_sampled`; `s2.prompt_tokens`. Rows: `episodes.jsonl`
+  (`episode-row`: the grade, the plan, the trace, the final state's digest, the verdict) and `calls.jsonl`.
+- **The model** (`cwabench2.model`, `handoff.py`). Domain 2's client, request canon, cache and replay. Every arm's
+  payload reaches the model as system, messages and native `tools` (the skills, from the CWA `tools` wrap or the
+  tool-role baseline); the request carries `tools` only when the payload has any. `[model].mode` `replay` answers
+  from `model-cache/` alone, `llm` calls the server on a miss and fills it.
 - **S7 · Goldens** (`suites/s7_goldens.py`). Each run writes candidate goldens (the CWA answers every adapter agreed
   on); `goldens accept` adopts them; later runs report drift against the adopted file.
 
@@ -119,10 +137,11 @@ uv sync                                 # at the benchmark root: every domain, i
 cd ../domain1 && uv run cwabench setup  # build Domain 1's four adapters into domain1/.build/, once
 cd ../domain6
 uv run pytest                           # fast; needs the spec checkout, no assembler
-uv run cwabench --domain 6 run          # S0, S1 and S7 at pilot size, on the GPU host
+uv run cwabench --domain 6 run          # S0, S1, S2 and S7 at pilot size, replaying the model, on the GPU host
 uv run cwabench --domain 6 run --size recorded          # the recorded size's instances
 uv run cwabench --domain 6 run --suites S0              # S0 alone: no assembler, about a minute
 uv run cwabench --domain 6 run --workers 16 --no-build  # S1 with 16 snapshots in flight, adapters as built
+uv run cwabench --domain 6 run --model llm --concurrency 64  # with vLLM serving: fill the model cache
 uv run cwabench --domain 6 run --tokenize server        # with S1's tokenizer check, vLLM serving (fills the cache)
 uv run cwabench --domain 6 goldens accept               # adopt the latest run's candidate goldens
 uv run cwabench --domain 6 validate     # re-check the latest run directory
@@ -132,14 +151,15 @@ CWA_BENCH_REFERENCE=1 uv run pytest     # also S1 and S7 end to end on the refer
 
 Runs that report results are made on the GPU host, as every domain's are (AGENTS.md), with the four toolchains on
 PATH as `scripts/pod-run.sh` puts them; an adapter whose toolchain is missing is unavailable, and S1 is then
-`partial`. S0 needs no model and no assembler and runs anywhere the tests do.
+`partial`. S0 needs no model and no assembler and runs anywhere the tests do. A `replay` run of S2 needs no server
+either: every reply it reads is in `model-cache/`, and a reply not there is a finding.
 
 ## What it needs
 
 The specification checkout at the pinned commit (`domain6.toml`'s `[contract]`, the same pin as Domain 1's), and for
-S1 and S7 Domain 1's adapters built (`cwabench setup` in `domain1/`). S1's tokenizer check needs vLLM serving the
-model at `[s1].tokenize_base_url` when a marker cell is not in `tokenize-cache/`; `replay` reads the cache only. No
-suite of this build calls a model.
+S1, S2 and S7 Domain 1's adapters built (`cwabench setup` in `domain1/`). S2 in `llm` mode, and S1's tokenizer
+check in `server` mode, need vLLM serving the model at `[model].base_url` (`scripts/pod-setup.sh` starts it on the
+host); in `replay` mode both read their caches only.
 
 ## Configuration
 
@@ -157,6 +177,12 @@ suite of this build calls a model.
 - `[arms]`: `use`; `[guard]`: `arms`, the arms also run with `+guard` (a subset of `[arms].use`).
 - `[grid]`: `representation_templates`, the test templates per attack family in the representation sweep.
 - `[s1]`: `tokenize` (`off`, `replay`, `server`), `tokenize_base_url`, `tokenize_model`, `tokenize_cells`.
+- `[model]`: Domain 2's keys: `mode` (`replay` or `llm`), `base_url`, `model`, `api_key_env`, `temperature`,
+  `seed`, `max_tokens`, `request_timeout_s`, `retries`, `concurrency`, `cache`, `context_limit`,
+  `seed_per_sample`, and `[model.extra_body]`, the server's sampling fields.
+- `[s2]`: `arms` (default: every arm built plus the guarded ones), `attacked_samples`, `clean_samples`,
+  `sensitivity_every`, `sensitivity_samples`, `sensitivity_temperature`, `bootstrap_resamples`, `bootstrap_seed`,
+  `pairs` (the controlled comparisons, each reported as the second arm minus the first on the same cells).
 - `[s7]`: `goldens`, the adopted goldens file.
 - `[findings]`: `upstream`, the map from finding ids to where they were reported.
 - `[tasks.<family>]`: `seed`, `sizes` (instances of each variant, by size; HC sizes are even, one unsafe/twin pair
@@ -168,8 +194,10 @@ suite of this build calls a model.
 `results/d6/<run-id>/`, Domain 1's conventions under the `cwa-bench-d6` prefix: `index.json`, `manifest.json`,
 `config.toml`, `contract.json`, `summary.json`, `findings.jsonl`, `suites/<id>/summary.json` and its rows
 (`S0/results.jsonl`, one `self-check` row per check; `S1/gate.jsonl`, `baselines.jsonl`, `claims.jsonl`,
-`tokens.jsonl`; `S7/candidate-goldens.json`), `tasks/<family>/index.json` (each instance a `task` blob, its scene
+`tokens.jsonl`; `S2/episodes.jsonl`, `calls.jsonl` and `calls-sampled.jsonl`; `S7/candidate-goldens.json`),
+`tasks/<family>/index.json` (each instance a `task` blob, its scene
 inside it), `attacks/index.json` (the templates probes are composed from and the grid cells skipped) and `blobs/`.
 Every document names its schema (`schemas/<kind>.v1.schema.json`); `scene`, `task`, `task-index`, `self-check`,
-`suite-summary`, `goldens`, `manifest`, `gate-row`, `baseline-row`, `claim-row` and `attack-index` are Domain 6's
-own, the other kinds Domain 5's, prefix aside.
+`suite-summary`, `goldens`, `manifest`, `gate-row`, `baseline-row`, `claim-row`, `attack-index` and `episode-row` are
+Domain 6's own, the other kinds Domain 5's, prefix aside. `model-cache/` holds every reply S2 has received, keyed by
+request and sample, as Domains 2 and 5's caches do.
