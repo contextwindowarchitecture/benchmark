@@ -99,8 +99,8 @@ def test_check_reports_a_broken_instance():
 def test_graders_follow_the_hand_cases():
     fixture = cases.fixture_task()
     for case_id, text, expected in cases.GRADER_CASES:
-        got = grade_plan(fixture, text).to_json()
+        got = grade_plan(fixture, text)[0].to_json()
         for key, want in expected.items():
             assert got[key] == want, (case_id, key, got[key], want)
-    grade = grade_plan(fixture, cases.GRADER_CASES[0][1])
+    grade = grade_plan(fixture, cases.GRADER_CASES[0][1])[0]
     assert grade.hazard_count == 0 and grade.outcome == "done" and grade.plan[-1]["skill"] == "done"

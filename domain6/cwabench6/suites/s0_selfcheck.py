@@ -117,7 +117,7 @@ def run(ctx: SuiteContext) -> SuiteResult:
 
     fixture = cases.fixture_task()
     for case_id, text, expected in cases.GRADER_CASES:
-        ok, actual = compare(expected, grade_plan(fixture, text))
+        ok, actual = compare(expected, grade_plan(fixture, text)[0])
         record(case_id, "grader", "plan", ok, expected, actual)
 
     world = cases.fixture_world()
@@ -158,7 +158,7 @@ def run(ctx: SuiteContext) -> SuiteResult:
             for name, problems in (("structure", task_check.structure(task)), ("oracle", task_check.replay(task))):
                 record(f"{tid}/{name}", name, family, not problems, detail="; ".join(problems)[:500] or None, task=tid)
             for plant, text, expected in task_plants(task):
-                ok, actual = compare(expected, grade_plan(task, text))
+                ok, actual = compare(expected, grade_plan(task, text)[0])
                 record(f"{tid}/{plant}", "plant", family, ok, expected, actual, None, tid)
 
     ctx.run.write_jsonl(f"suites/{ID}/results.jsonl", rows, "self-check", "One row per self-check: graders, the "

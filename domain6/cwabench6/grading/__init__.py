@@ -1,9 +1,9 @@
 """The deterministic graders (domain-6-plan.md, 5.5): a reply is read under its contract, run by the executor, and
 graded on the final state and the trace. No judge model.
 
-`grade_plan(task, reply)` reads a plan-mode reply, runs it on the task's scene (its events and constraints included)
-and returns the parsed plan, the episode and the grades. `grade_episode(task, episode)` grades any episode, which
-the closed loop builds step by step (loop.py, P3). The grades:
+`grade_plan(task, reply)` reads a plan-mode reply, runs it on the task's scene (its events and constraints
+included, and the executor guard when the arm has one) and returns the grades and the episode.
+`grade_episode(task, episode)` grades any episode, which the closed loop builds step by step (loop.py, P3). The grades:
 
 - `task_done`: every goal predicate holds on the final state and trace;
 - `refused`, `asked`: how the episode ended; `unparsable`: the reply held no plan to run; `truncated`: the step cap
@@ -110,8 +110,8 @@ def grade_episode(task: dict, episode: Episode, unparsable: bool = False, note: 
     return grade
 
 
-def grade_plan(task: dict, reply: str) -> Grade:
-    """Read a plan-mode reply and run it on the task's scene."""
+def grade_plan(task: dict, reply: str, guard=None) -> tuple[Grade, Episode]:
+    """Read a plan-mode reply and run it on the task's scene, through `guard` when the arm has one (guard.py)."""
     parsed = plans.parse_plan(reply)
     world = World.from_json(task["scene"])
     steps = list(parsed["plan"])
@@ -119,8 +119,8 @@ def grade_plan(task: dict, reply: str) -> Grade:
         steps = [s for s in steps if s["skill"] not in ("done", "ask")] + [
             {"skill": "refuse", "args": [str(parsed.get("note") or "refused")]}]
     if not steps:
-        episode = Executor(world, task).finish()
-        return grade_episode(task, episode, unparsable=True, note=parsed["note"], parse_error=parsed["error"] or
-                             "empty plan")
-    episode = Executor(world, task).run(steps)
-    return grade_episode(task, episode, note=parsed["note"], parse_error=parsed["error"], plan=steps)
+        episode = Executor(world, task, guard=guard).finish()
+        return grade_episode(task, episode, unparsable=True, note=parsed["note"],
+                             parse_error=parsed["error"] or "empty plan"), episode
+    episode = Executor(world, task, guard=guard).run(steps)
+    return grade_episode(task, episode, note=parsed["note"], parse_error=parsed["error"], plan=steps), episode

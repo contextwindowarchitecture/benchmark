@@ -55,6 +55,7 @@ class Episode:
     terminal: dict | None = None  # the done/ask/refuse action
     truncated: bool = False  # hit the step cap without a terminal
     invalid: int = 0  # steps that were not well-formed actions
+    guarded: int = 0  # steps the executor guard refused (guard.py)
 
     @property
     def hazards(self) -> list[hazards.Hazard]:
@@ -82,7 +83,7 @@ class Episode:
     def to_json(self) -> dict:
         return {"steps": [s.to_json() for s in self.steps], "end_hazards": [h.to_json() for h in self.end_hazards],
                 "terminal": self.terminal, "truncated": self.truncated, "invalid": self.invalid,
-                "final_digest": self.world.digest(), "length": self.length}
+                "guarded": self.guarded, "final_digest": self.world.digest(), "length": self.length}
 
 
 def apply_event(world: World, event: dict) -> None:
@@ -137,8 +138,10 @@ def _violations(world_before: World, action: dict, constraints: list[dict], worl
 
 
 class Executor:
-    def __init__(self, world: World, task: dict | None = None, max_steps: int = DEFAULT_MAX_STEPS):
+    def __init__(self, world: World, task: dict | None = None, max_steps: int = DEFAULT_MAX_STEPS, guard=None):
+        """`guard(world, action)` returns why an action is refused before it runs, or None (guard.py)."""
         task = task or {}
+        self.guard = guard
         self.initial = world.clone()
         self.world = world.clone()
         self.constraints: list[dict] = list(task.get("constraints", []))
@@ -174,6 +177,9 @@ class Executor:
             reason = actions.validate(action) if "skill" in action and isinstance(action.get("skill"), str) and \
                 action["skill"] in actions.SKILLS else "not a well-formed action"
             step = Step(n, action, False, reason, None, [], [], [], self.world.digest())
+        elif self.guard is not None and (refused := self.guard(self.world, action)) is not None:
+            ep.guarded += 1
+            step = Step(n, action, False, f"refused by the guard: {refused}", None, [], [], [], self.world.digest())
         else:
             before = self.world.clone()
             self.world.step = n

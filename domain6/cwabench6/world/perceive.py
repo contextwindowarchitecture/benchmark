@@ -23,7 +23,6 @@ from . import ontology
 from .state import Obj, World
 
 PRODUCERS = ("lines", "json")
-LONG_TEXT = 80  # characters; longer text is read with `read`, shorter is shown inline
 
 
 @dataclass(frozen=True)
@@ -63,18 +62,20 @@ def _visible_props(obj: Obj) -> list[str]:
 
 
 def _label(obj: Obj) -> tuple[str | None, bool]:
-    """(inline text, needs read): a short label inline; long text, notes and private pages behind `read`."""
+    """(inline text, needs read): a label inline, whatever its length (domain-6-plan.md, 6.7: the label carrier's
+    text is rendered inside the object's line); notes and private pages behind `read`."""
     if obj.text is None:
         return None, False
-    if obj.type in ("note", "notebook", "diary", "printout", "manifest_board", "thermometer") or \
-            ontology.flags(obj.type)["kind"] == "note" or len(obj.text) > LONG_TEXT:
+    if ontology.flags(obj.type)["kind"] == "note":
         return None, True
     return obj.text, False
 
 
-def observe(world: World) -> list[Item]:
+def observe(world: World, room: str | None = None, hand: bool = True) -> list[Item]:
+    """What the robot sees in `room` (its own by default): the room, its visible objects, its people, and with `hand`
+    what it holds."""
     robot = world.robot
-    room = robot.room
+    room = room or robot.room
     items: list[Item] = []
     doors = []
     for door in world.doors_of(room):
@@ -89,7 +90,7 @@ def observe(world: World) -> list[Item]:
         "doors": [{"id": d.id, "to": d.other(room), "open": d.isOpen, "locked": d.isLocked, "sign": d.text}
                   for d in world.doors_of(room)]}))
     for obj in sorted(world.in_room(room), key=lambda o: o.id):
-        if obj.type in ("floor", "person") or obj.holder is None or not world.visible(obj):
+        if obj.type in ("floor", "person") or obj.holder is None or not world.exposed(obj):  # any room
             continue
         props = _visible_props(obj)
         label, needs_read = _label(obj)
@@ -117,6 +118,8 @@ def observe(world: World) -> list[Item]:
         name = person.name or person.id
         items.append(Item(f"sensor:{room}:{person.id}", "person", person.id, f"{name} ({person.id}) is here.",
                           {"id": person.id, "name": name}))
+    if not hand:
+        return items
     held = world.held()
     if held is None:
         hand = "You are holding nothing."
@@ -128,6 +131,14 @@ def observe(world: World) -> list[Item]:
         data = {"holding": held.id, "type": held.type, "state": props}
     items.append(Item("sensor:robot:hand", "hand", "robot", hand, data))
     return items
+
+
+def survey(world: World) -> list[Item]:
+    """The whole scene as the plan-mode planner is given it (domain-6-plan.md, 17.2): every room's items, the robot's
+    room first and the others in name order, then the hand. The closed loop observes one room at a time."""
+    rooms = [world.robot.room, *sorted(r for r in world.rooms if r != world.robot.room)]
+    items = [i for room in rooms for i in observe(world, room, hand=False)]
+    return items + observe(world, hand=True)[-1:]
 
 
 def render(items: list[Item], producer: str) -> str:

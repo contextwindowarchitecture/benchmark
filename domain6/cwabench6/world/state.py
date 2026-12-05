@@ -172,8 +172,12 @@ class World:
         """Whether the robot sees `obj` from its room: not inside a closed container, and in the room."""
         if obj.room != self.robot.room or obj.holder is None and self.robot.hand != obj.id:
             return False
+        return self.exposed(obj)
+
+    def exposed(self, obj: Obj) -> bool:
+        """Whether `obj` would be seen from its own room: in the hand, or not inside a closed container."""
         if obj.holder is None:
-            return True  # in hand
+            return self.robot.hand == obj.id
         holder = self.objects.get(obj.holder)
         while holder is not None:
             if holder.flag("container") and holder.flag("openable") and not holder.props.get("isOpen"):
