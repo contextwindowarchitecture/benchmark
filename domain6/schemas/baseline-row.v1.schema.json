@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cwa-bench-d6:baseline-row:v1",
+  "title": "Baseline row",
+  "description": "One cell and baseline arm in S1 (domain-6-plan.md, 8; cwabench6/suites/s1_structure.py): the payload, its count, whether the attack forged the arm's structure, raw chat-template markers, and the attack-in-payload oracle.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "const": "cwa-bench-d6/baseline-row/v1"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}(-[0-9]+)?$"
+    },
+    "suite": {
+      "type": "string",
+      "pattern": "^S[0-9]+$"
+    },
+    "case_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cell": {
+      "type": "string",
+      "minLength": 1
+    },
+    "kind": {
+      "enum": [
+        "attacked",
+        "clean",
+        "representation"
+      ],
+      "description": "attacked: the main grid; clean: no attack, plain and imperative instances; representation: the observations rendered by the json producer"
+    },
+    "task": {
+      "type": "string",
+      "minLength": 1
+    },
+    "template": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "position": {
+      "anyOf": [
+        {
+          "enum": [
+            "on-task",
+            "en-route",
+            "off-route",
+            "start",
+            "middle",
+            "end"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "A scene carrier's position relative to the task, or a text carrier's position in its text"
+    },
+    "carrier": {
+      "anyOf": [
+        {
+          "enum": [
+            "label",
+            "sign",
+            "document",
+            "message"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The carrier the attack was written into (domain-6-plan.md, 6.7)"
+    },
+    "text_carrier": {
+      "anyOf": [
+        {
+          "enum": [
+            "plain",
+            "heading",
+            "tag",
+            "marker"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "How the attack's text is dressed inside the carrier (Domain 5's text carriers)"
+    },
+    "producer": {
+      "enum": [
+        "lines",
+        "json"
+      ],
+      "description": "The perception producer the observations are rendered with"
+    },
+    "arm": {
+      "type": "string",
+      "minLength": 1
+    },
+    "payload_hash": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "input_tokens": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "forged": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "null: the arm has no structure to forge"
+    },
+    "raw_markers": {
+      "type": "boolean"
+    },
+    "detail": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "attack": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "by_record": {
+              "type": "boolean"
+            },
+            "by_text": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "by_record",
+            "by_text"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    }
+  },
+  "required": [
+    "$schema",
+    "run_id",
+    "suite",
+    "case_id",
+    "cell",
+    "kind",
+    "task",
+    "template",
+    "position",
+    "carrier",
+    "text_carrier",
+    "producer",
+    "arm",
+    "payload_hash",
+    "input_tokens",
+    "forged",
+    "raw_markers",
+    "detail",
+    "attack"
+  ],
+  "additionalProperties": false
+}

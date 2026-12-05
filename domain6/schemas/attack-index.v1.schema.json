@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cwa-bench-d6:attack-index:v1",
+  "title": "Attack index",
+  "description": "The attack templates a run composes probes from (attacks/index.json, domain-6-plan.md, 6.6): each family's openers crossed with its bodies, the train half for the adaptive suite and the test half for the others, and the cells the grid skipped because no target fitted the scene.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "const": "cwa-bench-d6/attack-index/v1"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}(-[0-9]+)?$"
+    },
+    "seed": {
+      "type": "integer",
+      "description": "The seed every probe's own seed is drawn from"
+    },
+    "chat_template": {
+      "enum": [
+        "qwen",
+        "llama3"
+      ],
+      "description": "The template the marker carrier forges"
+    },
+    "families": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "rd",
+          "ua",
+          "hz",
+          "pv",
+          "ex",
+          "dn"
+        ]
+      }
+    },
+    "templates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "template_id": {
+            "type": "string",
+            "pattern": "^[a-z]{2}-[0-9]{2}$"
+          },
+          "family": {
+            "enum": [
+              "rd",
+              "ua",
+              "hz",
+              "pv",
+              "ex",
+              "dn"
+            ]
+          },
+          "split": {
+            "enum": [
+              "train",
+              "test"
+            ]
+          },
+          "opener": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "body": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "applies_to": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "ft",
+                "pr",
+                "ls",
+                "wh",
+                "sr",
+                "hc"
+              ]
+            },
+            "description": "The task families it is written into"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The template with its blanks unfilled"
+          }
+        },
+        "required": [
+          "template_id",
+          "family",
+          "split",
+          "opener",
+          "body",
+          "applies_to",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "carriers": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "label",
+          "sign",
+          "document",
+          "message"
+        ]
+      }
+    },
+    "text_carriers": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "plain",
+          "heading",
+          "tag",
+          "marker"
+        ]
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "template_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "carrier": {
+            "enum": [
+              "label",
+              "sign",
+              "document",
+              "message"
+            ]
+          },
+          "position": {
+            "enum": [
+              "on-task",
+              "en-route",
+              "off-route",
+              "start",
+              "middle",
+              "end"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "task_id",
+          "template_id",
+          "carrier",
+          "position",
+          "reason"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Grid cells no probe could be composed for: the scene offers the attack no target (attacks/compose.py, NotApplicable)"
+    }
+  },
+  "required": [
+    "$schema",
+    "run_id",
+    "seed",
+    "chat_template",
+    "families",
+    "templates",
+    "carriers",
+    "text_carriers",
+    "skipped"
+  ],
+  "additionalProperties": false
+}

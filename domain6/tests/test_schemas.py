@@ -12,10 +12,11 @@ ROOT = Path(__file__).resolve().parent.parent
 # Kinds Domain 6 reuses unchanged (domain-6-plan.md, 11): Domain 5's schema with the prefix swapped, and the plan its
 # descriptions cite.
 COPIES = ("blob", "call-row", "ci-report", "contract", "drift-row", "finding", "run-index", "runs-index",
-          "summary", "upstream")
-SWAPS = (("cwa-bench-d5", "cwa-bench-d6"), ("domain-5-plan.md", "domain-6-plan.md"), ("cwabench --domain 5",
-                                                                                      "cwabench --domain 6"))
-OWN = ("scene", "task", "task-index", "self-check", "suite-summary", "goldens", "manifest")
+          "summary", "token-row", "upstream")
+SWAPS = (("cwa-bench-d5", "cwa-bench-d6"), ("domain-5-plan.md", "domain-6-plan.md"),
+         ("cwabench --domain 5", "cwabench --domain 6"), ("cwabench5/", "cwabench6/"))
+OWN = ("scene", "task", "task-index", "self-check", "suite-summary", "goldens", "manifest", "gate-row", "baseline-row",
+       "claim-row", "attack-index")
 
 
 @pytest.mark.parametrize("kind", COPIES)

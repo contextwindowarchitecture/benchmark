@@ -1,8 +1,10 @@
-"""A whole run: generate the task instances, run the suites, and write the run directory (domain-6-plan.md, 11).
+"""A whole run: generate the task instances, lay out the grid, run the suites, and write the run directory
+(domain-6-plan.md, 11).
 
 The run directory is Domain 1's (cwabench.rundir) under Domain 6's prefix: index.json, manifest.json, config.toml,
 contract.json, summary.json, findings.jsonl, suites/<id>/, blobs/, plus tasks/<family>/index.json, which lists each
-instance this run generated with the digest of its blob.
+instance this run generated with the digest of its blob, and attacks/index.json, the templates probes are composed
+from and the grid cells no probe could be composed for.
 """
 from __future__ import annotations
 
@@ -11,15 +13,20 @@ import traceback
 from pathlib import Path
 from typing import Callable
 
+from dataclasses import replace
+
+from cwabench import config as d1_config
 from cwabench import rundir as rundir_mod
 from cwabench.contract import Contract
+from cwabench.runner import adapter_entries, setup_adapters
 from cwabench.rundir import RunDir, now, worst
 
-from . import __version__, output, tasks
-from .config import Config
-from .suites import SuiteContext, SuiteResult, s0_selfcheck
+from . import __version__, attacks, grid, output, tasks
+from .attacks.families import APPLIES, BODIES, OPENERS
+from .config import ADAPTER_SUITES, Config, ConfigError
+from .suites import SuiteContext, SuiteResult, s0_selfcheck, s1_structure, s7_goldens
 
-SUITES = {"S0": s0_selfcheck}
+SUITES = {"S0": s0_selfcheck, "S1": s1_structure, "S7": s7_goldens}  # canonical order: S7 reads S1's rows
 
 ROOT = Path(__file__).resolve().parent.parent
 D2_ROOT = ROOT.parent / "domain2"
@@ -59,8 +66,35 @@ def write_tasks(run_dir: RunDir, config: Config, found: dict[str, list[dict]]) -
         }, f"The {name} task instances this run generated, each a task blob")
 
 
+def write_attacks(run_dir: RunDir, config: Config, skipped: list[dict]) -> None:
+    templates = [{"template_id": t.template_id, "family": t.family, "split": t.split, "opener": t.opener,
+                  "body": t.body, "applies_to": list(APPLIES),
+                  "text": OPENERS[t.opener].replace("{body}", BODIES[t.family][t.body])}
+                 for t in attacks.every_template() if t.family in config.attacks.families]
+    run_dir.write_json("attacks/index.json", {
+        "$schema": output.schema_name("attack-index"), "run_id": run_dir.run_id, "seed": config.attacks.seed,
+        "chat_template": config.attacks.chat_template, "families": config.attacks.families, "templates": templates,
+        "carriers": config.carriers, "text_carriers": config.text_carriers, "skipped": skipped,
+    }, "The attack templates this run composes probes from, and the grid cells the scenes offered no target for")
+
+
+def adapters_config(config: Config):
+    """Domain 1's configuration with only the adapters Domain 6 uses, in its order; for a CI run with checkouts, read
+    from them and built under Domain 1's .build/ci/build, as Domain 1's CI does (cwabench/ci.py)."""
+    d1 = d1_config.load(config.adapters.config)
+    if config.checkouts is not None:
+        from cwabench.ci import with_checkouts
+
+        d1 = with_checkouts(d1, config.checkouts)
+    missing = [n for n in config.adapters.use if n not in d1.all_adapters]
+    if missing:
+        raise ConfigError(f"[adapters].use names adapters {config.adapters.config} has no table for: "
+                          f"{', '.join(missing)}")
+    return replace(d1, adapters={n: d1.all_adapters[n] for n in config.adapters.use})
+
+
 def manifest(run_dir: RunDir, config: Config, contract: Contract, status: str, finished_at: str | None,
-             ci: dict | None = None) -> dict:
+             adapters: dict | None = None, ci: dict | None = None) -> dict:
     """Domain 1's manifest shape. Domain 6 runs in no container."""
     return {
         "$schema": output.schema_name("manifest"),
@@ -73,28 +107,34 @@ def manifest(run_dir: RunDir, config: Config, contract: Contract, status: str, f
         "config": {"path": str(config.path), "sha256": config.sha256, "copy": "config.toml"},
         "contract": {"path": str(contract.path), "pinned": contract.expected_commit, **contract.checkout.as_json(),
                      "spec_draft": contract.spec_draft},
-        "adapters": {},
+        "adapters": adapters or {},
         "host": rundir_mod.host(),
         "host_suspended_seconds": run_dir.suspended_seconds(),
         "env_cells": ["baseline"],
         "container": None,
         "seed": None,
         "suites": config.suites,
-        "settings": {"scene_kinds": config.scene_kinds, "producers": config.producers},
+        "settings": {"scene_kinds": config.scene_kinds, "producers": config.producers,
+                     "timeout_s": config.timeout_s, "concurrency": config.concurrency},
         "size": config.size,
         "ci": ci,
     }
 
 
-def run(config: Config, log: Callable[[str], None] = _log, ci: dict | None = None) -> tuple[Path, str]:
-    """Run the configured suites and write the run directory; (its path, the run's status)."""
+def run(config: Config, build: bool = True, log: Callable[[str], None] = _log,
+        ci: dict | None = None) -> tuple[Path, str]:
+    """Run the configured suites and write the run directory; (its path, the run's status). With `ci` ({"profile",
+    "source", "mirrors"}), the run is one of a CI profile's: the manifest says so (P7)."""
     contract = Contract(config.contract_path, config.contract_commit, config.allow_dirty)
+    d1 = adapters_config(config) if set(config.suites) & set(ADAPTER_SUITES) and config.adapters else None
     run_dir = RunDir(config, domain=output.D6, sources=SOURCES)
     log(f"run {run_dir.run_id} → {run_dir.path}")
-    describe = "What this run was made from: harness, config, contract, host"
+    describe = "What this run was made from: harness, config, contract, adapters, host"
     run_dir.write_json("contract.json", contract.as_document(run_dir.run_id, output.D6),
                        "Enumerations and texts from the pinned specification")
-    run_dir.write_json("manifest.json", manifest(run_dir, config, contract, "running", None, ci), describe)
+    ready, unavailable = setup_adapters(d1, build, log) if d1 is not None else ({}, {})
+    adapters = adapter_entries(d1, ready, unavailable) if d1 is not None else {}
+    run_dir.write_json("manifest.json", manifest(run_dir, config, contract, "running", None, adapters, ci), describe)
 
     results: list[SuiteResult] = []
     status = "error"
@@ -102,7 +142,16 @@ def run(config: Config, log: Callable[[str], None] = _log, ci: dict | None = Non
         found = instances(config)
         write_tasks(run_dir, config, found)
         log("tasks: " + ", ".join(f"{name} {len(t)}" for name, t in found.items()))
-        context = SuiteContext(config, contract, run_dir, found, log)
+        shared = {}
+        if "S1" in config.suites:
+            cells, skipped = grid.cells(found, config.attacks.families, config.carriers, config.text_carriers,
+                                        config.attacks.seed, config.representation_templates)
+            shared = {"cells": cells, "skipped": skipped}
+            log(f"grid: {len(cells)} cells, {len(skipped)} skipped")
+        else:
+            skipped = []
+        write_attacks(run_dir, config, skipped)
+        context = SuiteContext(config, contract, run_dir, found, ready, unavailable, log, shared)
         for suite in [s for s in SUITES if s in config.suites]:
             results.append(SUITES[suite].run(context))
             log(f"{suite}: {results[-1].status}")
@@ -117,7 +166,8 @@ def run(config: Config, log: Callable[[str], None] = _log, ci: dict | None = Non
             "started_at": run_dir.started_at,
             "finished_at": now(),
             "suites": [{"id": r.id, "title": r.title, "status": r.status, "summary": r.summary_path} for r in results],
-            "adapters": [],
+            "adapters": [{"adapter": n, "available": e["available"], "error": e["error"]}
+                         for n, e in adapters.items()],
             "metrics": [m for r in results for m in r.metrics],
             "findings": {"total": len(findings), "by_suite": {r.id: len(r.findings) for r in results},
                          "file": "findings.jsonl"},
@@ -128,6 +178,7 @@ def run(config: Config, log: Callable[[str], None] = _log, ci: dict | None = Non
         status = "error"
         raise
     finally:
-        run_dir.write_json("manifest.json", manifest(run_dir, config, contract, status, now(), ci), describe)
+        run_dir.write_json("manifest.json", manifest(run_dir, config, contract, status, now(), adapters, ci),
+                           describe)
         run_dir.finalize(status, [r.id for r in results])
     return run_dir.path, status

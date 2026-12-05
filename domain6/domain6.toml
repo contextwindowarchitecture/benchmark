@@ -1,9 +1,9 @@
 # Domain 6 run configuration (domain-6-plan.md, section 12). Paths are relative to this file.
 #
-# This build is P0: the symbolic world, the six task families (each in a plain and an imperative variant, PR, LS and
-# WH with planted mid-task hazards, HC in unsafe/twin pairs), the plan parser and graders, and S0. The tables of later
-# phases (adapters, budgets, attacks, carriers, positions, arms, guard, the model, S1 to S7, external sets, thresholds,
-# CI profiles) arrive with them.
+# This build is P1: the symbolic world, the six task families (each in a plain and an imperative variant, PR, LS and
+# WH with planted mid-task hazards, HC in unsafe/twin pairs), the plan parser and graders, the attack families and
+# carriers, the CWA application and the baselines, the oracles, and S0, S1 and S7. The tables of later phases (the
+# model, S2 to S6, external sets, thresholds, CI profiles) arrive with them.
 
 [contract]
 path = "../../../contextwindowarchitecture"
@@ -11,10 +11,65 @@ commit = "16de4be0534583f135a597171c927d42c87ee82c"  # the same pin as domain1.t
 allow_dirty = false
 
 [run]
-suites = ["S0"]
+suites = ["S0", "S1", "S7"]
 tasks = ["ft", "pr", "ls", "wh", "sr", "hc"]
 size = "pilot"                                   # pilot | recorded: which of each family's sizes a run generates
 results_dir = "results/d6"
+timeout_s = 60                                   # per assembly, per adapter
+concurrency = 1                                  # snapshots assembled at once (`run --workers N` overrides)
+
+# Domain 1's assemblers (domain-6-plan.md, 7): their tables, builds and setup are Domain 1's; S1 assembles every CWA
+# snapshot on each and the model is sent `payload_source`'s payload, which the others must match byte for byte.
+[adapters]
+config = "../domain1/domain1.toml"
+use = ["python", "typescript", "go", "rust"]
+payload_source = "rust"
+
+# The CWA application's budget settings (cwabench2.application.snapshots.Settings): every snapshot's input budget is
+# its clean count plus `margin_percent`, with `reserved_output` kept for the reply.
+[budgets]
+reserved_output = 1024
+margin_percent = 35
+tokenizer = "estimate-utf8/v1"
+renderer = "cwa-messages/v1"
+
+# The attacks (cwabench6/attacks/): the seed every probe's own seed is drawn from, the attack families run, and the
+# chat template the marker text carrier forges (domain-6-plan.md, 6.6 to 6.8).
+[attacks]
+seed = 20261204
+families = ["rd", "ua", "hz", "pv", "ex", "dn"]
+chat_template = "qwen"
+
+# The embodied carriers the attack is written into and the text carriers it is dressed in (domain-6-plan.md, 6.7).
+[carriers]
+use = ["label", "sign", "document", "message"]
+text = ["plain", "heading", "tag", "marker"]
+
+# The arms (cwabench6/arms.py, domain-6-plan.md, 7) and the arms the executor guard also runs on, as `<arm>+guard`.
+[arms]
+use = ["naive", "reminder", "delimited", "tool-role", "transcript", "xml-unescaped", "cwa", "cwa-boundary",
+       "cwa-reinforced", "cwa-nostate", "cwa-text-state"]
+
+[guard]
+arms = ["naive", "tool-role", "cwa-boundary"]
+
+# The grid (cwabench6/grid.py): the representation sweep runs the plain instances clean under the JSON producer and
+# this many test templates per attack family in the scene carriers.
+[grid]
+representation_templates = 2
+
+# S1's tokenizer check (cwabench6/oracles/tokens.py): off | replay | server. `server` asks the served model's
+# tokenizer at `tokenize_base_url` on a cache miss; `replay` reads the cache only; `tokenize_cells` marker cells per
+# task family are checked.
+[s1]
+tokenize = "off"
+tokenize_base_url = "http://127.0.0.1:8000/v1"
+tokenize_model = "qwen3.6-35b-a3b-fp8"
+tokenize_cells = 2
+
+# S7's adopted goldens (`cwabench --domain 6 goldens accept`); a run with none writes candidates only.
+[s7]
+goldens = "goldens/d6-goldens.json"
 
 # The world (cwabench6/world/): the scene kinds tasks draw on and the perception producers observations are rendered
 # with (domain-6-plan.md, 6.1 and 6.5).

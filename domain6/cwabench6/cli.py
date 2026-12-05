@@ -1,7 +1,7 @@
-"""cwabench --domain 6: run Domain 6's suites, rebuild its runs index, and check run directories.
+"""cwabench --domain 6: run Domain 6's suites, adopt goldens, rebuild its runs index, and check run directories.
 
 Domain 1's `cwabench` command calls `main` through this package's `cwabench.domains` entry point. The commands later
-phases add (ci, fixture, goldens, external) arrive with them (domain-6-plan.md, 14).
+phases add (ci, fixture, external) arrive with them (domain-6-plan.md, 14).
 """
 from __future__ import annotations
 
@@ -33,7 +33,18 @@ def _load(args) -> config_mod.Config:
         config = replace(config, suites=suites)
     if getattr(args, "size", None):
         config = replace(config, size=args.size)
+    if getattr(args, "workers", None):
+        config = replace(config, concurrency=args.workers)
+    if getattr(args, "tokenize", None):
+        config = replace(config, tokenize=args.tokenize)
     return config
+
+
+def _positive(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be at least 1")
+    return value
 
 
 def _print_summary(run_dir: Path) -> None:
@@ -62,6 +73,17 @@ def main(argv: list[str] | None = None) -> int:
     run_cmd = commands.add_parser("run", help="run suites and write a run directory")
     run_cmd.add_argument("--suites", help="comma-separated subset of the configured suites")
     run_cmd.add_argument("--size", choices=config_mod.SIZES, help="the task families' size, overriding [run].size")
+    run_cmd.add_argument("--no-build", action="store_true", help="skip Domain 1's adapter builds; use what is built")
+    run_cmd.add_argument("--workers", type=_positive, metavar="N",
+                         help="snapshots assembled at once (S1), overriding [run].concurrency; a machine's cores")
+    run_cmd.add_argument("--tokenize", choices=config_mod.TOKENIZE,
+                         help="S1's tokenizer check, overriding [s1].tokenize: server asks the served model's "
+                              "tokenizer on a cache miss")
+
+    goldens_cmd = commands.add_parser("goldens", help="adopt a run's candidate goldens (S7)")
+    goldens_sub = goldens_cmd.add_subparsers(dest="goldens_command", required=True)
+    accept_cmd = goldens_sub.add_parser("accept", help="adopt a run's candidate goldens as the baseline")
+    accept_cmd.add_argument("run_dir", nargs="?", help="default: the latest run")
 
     commands.add_parser("index", help="rebuild the runs index from the run manifests on disk, keeping its latest run")
 
@@ -77,12 +99,19 @@ def main(argv: list[str] | None = None) -> int:
             print_runs_index(rebuild_runs_index(config.results_dir, output.D6), config.results_dir)
             return 0
         if args.command == "run":
-            run_dir, status = run(config)
+            run_dir, status = run(config, build=not args.no_build)
             _print_summary(run_dir)
             problems = validate_run(run_dir, config.contract_path)
             for problem in problems:
                 print(f"invalid output: {problem}", file=sys.stderr)
             return 0 if status == "pass" and not problems else 1
+        if args.command == "goldens":
+            from .suites.s7_goldens import accept
+
+            run_dir = Path(args.run_dir) if args.run_dir else config.results_dir / "latest"
+            target, count = accept(config, run_dir.resolve())
+            print(f"adopted {count} golden(s) from {run_dir.resolve().name} → {target}")
+            return 0
         if args.command == "validate":
             run_dir = Path(args.run_dir) if args.run_dir else config.results_dir / "latest"
             problems = validate_run(run_dir.resolve(), config.contract_path)

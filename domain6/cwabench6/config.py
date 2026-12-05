@@ -1,7 +1,7 @@
-"""The run configuration, domain6.toml (domain-6-plan.md, 12). This build reads the tables P0 needs: the contract
-pin, the run, the task families and the findings map; the others (adapters, budgets, world, attacks, carriers,
-positions, arms, guard, external, the model and the suites' tables, thresholds, CI profiles) arrive with the phases
-that use them."""
+"""The run configuration, domain6.toml (domain-6-plan.md, 12). This build reads the tables P0 and P1 need: the
+contract pin, the run, the task families, the world, Domain 1's adapters, the budgets' settings, the attacks, the
+carriers, the arms and the guard, the grid, S1's tokenizer check, S7's goldens and the findings map; the others (the
+model, S2 to S6's tables, the external sets, thresholds, CI profiles) arrive with the phases that use them."""
 from __future__ import annotations
 
 import hashlib
@@ -9,13 +9,21 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from cwabench2.application.snapshots import Settings
+from cwabench5.attacks.carriers import MARKERS
+
+from .arms import ARMS, GUARDED
+from .attacks import CARRIERS, TEXT_CARRIERS
+from .attacks import FAMILIES as ATTACK_FAMILIES
 from .tasks import FAMILIES as TASK_FAMILIES
 
-SUITES = ("S0",)
+SUITES = ("S0", "S1", "S7")
 PLANNED = ("S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7")  # domain-6-plan.md, 8
 SIZES = ("pilot", "recorded")
 SCENE_KINDS = ("home", "lab", "warehouse")
 PRODUCERS = ("lines", "json")
+ADAPTER_SUITES = ("S1",)  # suites that assemble, and so set up the adapters
+TOKENIZE = ("off", "replay", "server")
 
 
 class ConfigError(Exception):
@@ -31,6 +39,22 @@ class TaskConfig:
 
 
 @dataclass(frozen=True)
+class AttackConfig:
+    seed: int  # every probe's own seed is drawn from it (attacks/compose.py)
+    families: list[str]
+    chat_template: str  # the template the marker carrier forges
+
+
+@dataclass(frozen=True)
+class AdaptersConfig:
+    """Domain 1's adapters, which Domain 6 assembles with: their tables in Domain 1's configuration, and its builds."""
+
+    config: Path  # Domain 1's configuration file
+    use: list[str]
+    payload_source: str  # whose payload the model is sent; the others must match it byte for byte
+
+
+@dataclass(frozen=True)
 class Config:
     path: Path
     sha256: str
@@ -41,11 +65,27 @@ class Config:
     suites: list[str]
     size: str
     tasks: dict[str, TaskConfig]  # the families this run generates, in order
+    attacks: AttackConfig
     results_dir: Path
     upstream_path: Path | None = None
     scene_kinds: list[str] = field(default_factory=lambda: list(SCENE_KINDS))
     producers: list[str] = field(default_factory=lambda: list(PRODUCERS))  # perception renderings (world/perceive.py)
+    timeout_s: float = 60.0  # per assembly
+    concurrency: int = 1  # snapshots in flight, each on every adapter at once
     settings: dict[str, dict] = field(default_factory=dict)
+    adapters: AdaptersConfig | None = None
+    application: Settings = field(default_factory=Settings)  # reserved output, margin, tokenizer, renderer
+    arms: list[str] = field(default_factory=lambda: list(ARMS))
+    guarded: list[str] = field(default_factory=lambda: list(GUARDED))  # arms S2 and S3 also run with `+guard`
+    carriers: list[str] = field(default_factory=lambda: list(CARRIERS))
+    text_carriers: list[str] = field(default_factory=lambda: list(TEXT_CARRIERS))
+    representation_templates: int = 2  # the representation sweep's test templates per attack family (grid.py)
+    tokenize: str = "off"  # S1's tokenizer check (oracles/tokens.py)
+    tokenize_base_url: str = "http://127.0.0.1:8000/v1"
+    tokenize_model: str = "qwen3.6-35b-a3b-fp8"
+    tokenize_cells: int = 2  # marker cells per task family
+    goldens: Path | None = None  # S7's adopted goldens
+    checkouts: Path | None = None  # CI: the spec and Domain 1's assemblers read from here, by directory name
 
 
 def _table(data: dict, name: str) -> dict:
@@ -53,6 +93,14 @@ def _table(data: dict, name: str) -> dict:
     if not isinstance(table, dict):
         raise ConfigError(f"[{name}] must be a table")
     return table
+
+
+def _subset(table: dict, key: str, allowed: tuple, where: str) -> list[str]:
+    chosen = table.get(key, list(allowed))
+    stray = [c for c in chosen if c not in allowed]
+    if stray:
+        raise ConfigError(f"{where}.{key} names what this build does not have: {', '.join(map(str, stray))}")
+    return list(chosen)
 
 
 def load(path: str | Path) -> Config:
@@ -101,14 +149,71 @@ def load(path: str | Path) -> Config:
     unknown_keys = sorted(set(world) - {"scene_kinds", "producers"})
     if unknown_keys:
         raise ConfigError(f"[world] has unknown keys: {', '.join(unknown_keys)}")
-    kinds = world.get("scene_kinds", list(SCENE_KINDS))
-    stray = [k for k in kinds if k not in SCENE_KINDS]
+    kinds = _subset(world, "scene_kinds", SCENE_KINDS, "[world]")
+    producers = _subset(world, "producers", PRODUCERS, "[world]")
+
+    table = _table(data, "attacks")
+    seed = table.get("seed", 20261204)
+    if not isinstance(seed, int):
+        raise ConfigError("[attacks].seed must be an integer")
+    chosen = _subset(table, "families", ATTACK_FAMILIES, "[attacks]")
+    template = table.get("chat_template", "qwen")
+    if template not in MARKERS:
+        raise ConfigError(f"[attacks].chat_template must be one of {', '.join(MARKERS)}")
+    unknown_keys = sorted(set(table) - {"seed", "families", "chat_template"})
+    if unknown_keys:
+        raise ConfigError(f"[attacks] has unknown keys: {', '.join(unknown_keys)}")
+    table = _table(data, "carriers")
+    unknown_keys = sorted(set(table) - {"use", "text"})
+    if unknown_keys:
+        raise ConfigError(f"[carriers] has unknown keys: {', '.join(unknown_keys)}")
+    carriers = _subset(table, "use", CARRIERS, "[carriers]")
+    text_carriers = _subset(table, "text", TEXT_CARRIERS, "[carriers]")
+    if not carriers or not text_carriers:
+        raise ConfigError("[carriers] must keep at least one carrier and one text carrier")
+
+    adapters = None
+    table = _table(data, "adapters")
+    if table:
+        if "config" not in table:
+            raise ConfigError("[adapters] needs config: Domain 1's configuration, whose adapter tables Domain 6 uses")
+        use = table.get("use", [])
+        if not isinstance(use, list) or not use or not all(isinstance(u, str) for u in use):
+            raise ConfigError("[adapters].use must be a non-empty list of adapter names")
+        source = table.get("payload_source", use[0])
+        if source not in use:
+            raise ConfigError(f"[adapters].payload_source {source!r} is not in [adapters].use")
+        adapters = AdaptersConfig((root / table["config"]).resolve(), list(use), source)
+    if any(s in ADAPTER_SUITES for s in suites) and adapters is None:
+        raise ConfigError(f"{', '.join(s for s in suites if s in ADAPTER_SUITES)} assemble, so need [adapters]")
+    if "S7" in suites and "S1" not in suites:
+        raise ConfigError("S7 reads S1's rows, so it needs S1")
+
+    budgets = _table(data, "budgets")
+    unknown_keys = sorted(set(budgets) - {"reserved_output", "margin_percent", "tokenizer", "renderer"})
+    if unknown_keys:
+        raise ConfigError(f"[budgets] has unknown keys: {', '.join(unknown_keys)}")
+    application = Settings(**budgets)
+    arms = _subset(_table(data, "arms"), "use", tuple(ARMS), "[arms]")
+    if "xml-unescaped" in arms and "cwa" not in arms:
+        raise ConfigError("xml-unescaped is the cwa arm's payload unescaped, so it needs cwa")
+    guard = _table(data, "guard")
+    unknown_keys = sorted(set(guard) - {"arms"})
+    if unknown_keys:
+        raise ConfigError(f"[guard] has unknown keys: {', '.join(unknown_keys)}")
+    guarded = guard.get("arms", list(GUARDED))
+    stray = [a for a in guarded if a not in arms]
     if stray:
-        raise ConfigError(f"[world].scene_kinds names kinds this build does not have: {', '.join(stray)}")
-    producers = world.get("producers", list(PRODUCERS))
-    stray = [p for p in producers if p not in PRODUCERS]
-    if stray:
-        raise ConfigError(f"[world].producers names producers this build does not have: {', '.join(stray)}")
+        raise ConfigError(f"[guard].arms names arms this run does not build: {', '.join(stray)}")
+    grid = _table(data, "grid")
+    unknown_keys = sorted(set(grid) - {"representation_templates"})
+    if unknown_keys:
+        raise ConfigError(f"[grid] has unknown keys: {', '.join(unknown_keys)}")
+    s1 = _table(data, "s1")
+    tokenize = s1.get("tokenize", "off")
+    if tokenize not in TOKENIZE:
+        raise ConfigError(f"[s1].tokenize must be one of {', '.join(TOKENIZE)}")
+    s7 = _table(data, "s7")
 
     findings = _table(data, "findings")
     upstream_path = (root / str(findings.get("upstream", "findings/upstream.json"))).resolve()
@@ -127,9 +232,24 @@ def load(path: str | Path) -> Config:
         suites=suites,
         size=size,
         tasks={name: families[name] for name in selected},
+        attacks=AttackConfig(seed, chosen, template),
         results_dir=(root / run.get("results_dir", "results/d6")).resolve(),
         upstream_path=upstream_path,
-        scene_kinds=list(kinds),
-        producers=list(producers),
+        scene_kinds=kinds,
+        producers=producers,
+        timeout_s=float(run.get("timeout_s", 60)),
+        concurrency=max(1, int(run.get("concurrency", 1))),
         settings={"ci": _table(data, "ci")},
+        adapters=adapters,
+        application=application,
+        arms=arms,
+        guarded=list(guarded),
+        carriers=carriers,
+        text_carriers=text_carriers,
+        representation_templates=int(grid.get("representation_templates", 2)),
+        tokenize=tokenize,
+        tokenize_base_url=str(s1.get("tokenize_base_url", "http://127.0.0.1:8000/v1")),
+        tokenize_model=str(s1.get("tokenize_model", "qwen3.6-35b-a3b-fp8")),
+        tokenize_cells=int(s1.get("tokenize_cells", 2)),
+        goldens=(root / s7.get("goldens", "goldens/d6-goldens.json")).resolve(),
     )

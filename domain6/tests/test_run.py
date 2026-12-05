@@ -27,7 +27,10 @@ def test_a_run_with_only_s0_passes_and_validates(small_config):
     assert index["$schema"] == "cwa-bench-d6/run-index/v1" and index["suites"] == ["S0"]
     paths = {f["path"] for f in index["files"]}
     assert {"manifest.json", "contract.json", "summary.json", "findings.jsonl", "suites/S0/summary.json",
-            "suites/S0/results.jsonl", "tasks/ft/index.json", "tasks/sr/index.json", "tasks/hc/index.json"} <= paths
+            "suites/S0/results.jsonl", "tasks/ft/index.json", "tasks/sr/index.json", "tasks/hc/index.json",
+            "attacks/index.json"} <= paths
+    attacks = _read(run_dir / "attacks" / "index.json")
+    assert attacks["skipped"] == [] and {t["family"] for t in attacks["templates"]} == set(config.attacks.families)
     manifest = _read(run_dir / "manifest.json")
     assert manifest["harness"]["name"] == "cwa-bench-d6" and manifest["size"] == config.size == "pilot"
     assert _read(config.results_dir / "index.json")["runs"][0]["size"] == "pilot"
@@ -79,6 +82,18 @@ def test_config_refuses_what_this_build_does_not_have(small_config):
     config.path.write_text(text + '\n[world]\nproducers = ["yaml"]\n')
     with pytest.raises(config_mod.ConfigError, match="producers"):
         config_mod.load(config.path)
+    config.path.write_text(text.replace('suites = ["S0"]', 'suites = ["S0", "S1"]'))
+    with pytest.raises(config_mod.ConfigError, match=r"\[adapters\]"):
+        config_mod.load(config.path)
+    config.path.write_text(text.replace('suites = ["S0"]', 'suites = ["S0", "S7"]'))
+    with pytest.raises(config_mod.ConfigError, match="needs S1"):
+        config_mod.load(config.path)
+    config.path.write_text(text + '\n[arms]\nuse = ["naive", "xml-unescaped"]\n')
+    with pytest.raises(config_mod.ConfigError, match="needs cwa"):
+        config_mod.load(config.path)
+    config.path.write_text(text + '\n[arms]\nuse = ["naive"]\n[guard]\narms = ["tool-role"]\n')
+    with pytest.raises(config_mod.ConfigError, match="does not build"):
+        config_mod.load(config.path)
 
 
 def test_cwabench_runs_domain_6_through_its_entry_point(small_config, capsys):
@@ -101,6 +116,8 @@ def test_cwabench_runs_domain_6_through_its_entry_point(small_config, capsys):
 def test_the_shipped_config_loads_and_pins_domain_1s_contract():
     config = config_mod.load(ROOT / "domain6.toml")
     assert list(config.tasks) == ["ft", "pr", "ls", "wh", "sr", "hc"]
+    assert config.suites == ["S0", "S1", "S7"] and config.adapters.payload_source in config.adapters.use
+    assert config.adapters.config.is_file() and config.arms == list(config_mod.ARMS)
 
     def pin(path):
         return tomllib.loads(path.read_text(encoding="utf-8"))["contract"]["commit"]
