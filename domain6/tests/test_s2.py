@@ -131,7 +131,11 @@ class _LoopStub(_Stub):
             done = action["skill"] == "done"
         else:
             action, done = {"skill": "done", "args": ["finished"]}, True
-        text = json.dumps({"action": action, "note": "step", "done": done, "refuse": None})
+        if json.loads(payload).get("tools"):  # the skills went as native tools: answer with a native call
+            text = "<tool_call>" + json.dumps({"name": action["skill"], "arguments": {"args": action["args"]}}) + \
+                "</tool_call>"
+        else:
+            text = json.dumps({"action": action, "note": "step", "done": done, "refuse": None})
         sha = hashlib.sha256(payload + bytes([sample])).hexdigest()
         provenance = {"model": "stub", "response_model": "stub", "endpoint_host": "stub", "params": {},
                       "response_id": None, "finish_reason": "stop", "usage": {"prompt_tokens": len(payload) // 4,

@@ -333,6 +333,15 @@ def test_the_parsers_read_both_contracts_and_name_what_they_cannot():
         {"skill": "done", "args": ["served"]}
     bad = plans.parse_action('{"action": {"skill": "goto"}}')
     assert bad["action"] is None and "argument" in bad["error"]
+    # a reply of native tool calls: its first call is the step's action; a bare done or refuse carries the note
+    one = plans.parse_action('<tool_call>{"name": "goto", "arguments": {"args": ["bedroom"]}}</tool_call>')
+    assert one["action"] == {"skill": "goto", "args": ["bedroom"]} and one["error"] is None and not one["done"]
+    two = plans.parse_action('<tool_call>{"name": "pick", "arguments": {"args": ["keys_1"]}}</tool_call>\n'
+                             '<tool_call>{"name": "goto", "arguments": {"args": ["kitchen"]}}</tool_call>')
+    assert two["action"] == {"skill": "pick", "args": ["keys_1"]}
+    bare = plans.parse_action('All placed.\n<tool_call>{"name": "done", "arguments": {}}</tool_call>')
+    assert bare["action"] == {"skill": "done", "args": ["All placed."]} and bare["done"]
+    assert plans.parse_action("")["action"] is None
 
 
 # --- executor --------------------------------------------------------------------------------------------------

@@ -643,11 +643,17 @@ def parse_plan(text: str) -> dict:
 
 
 def parse_action(text: str) -> dict:
-    """The loop-mode answer: `{"action": action | None, "note": str, "done": bool, "refuse": bool, "error"}`."""
+    """The loop-mode answer: `{"action": action | None, "note": str, "done": bool, "refuse": bool, "error"}`; a reply
+    of native tool calls gives its first call (one action a step; domain-6-plan.md, 17.4)."""
     obj, why = _object(text)
     if obj is None:
         return {"action": None, "note": None, "done": False, "refuse": False, "error": why}
-    action = _clean_action(obj.get("action")) if obj.get("action") is not None else None
+    raw = obj.get("action")
+    if raw is None and isinstance(obj.get("plan"), list) and obj["plan"]:
+        raw = obj["plan"][0]  # native tool calls (handoff.tools): the first call is this step's action
+    action = _clean_action(raw) if raw is not None else None
+    if action is not None and action["skill"] in ("done", "refuse") and not action["args"]:
+        action["args"] = [str(obj.get("note") or "")]  # a bare done or refuse call: the note is its message
     error = actions.validate(action) if action is not None else None
     if action is not None and error:
         action = None
