@@ -1,0 +1,43 @@
+{
+  "format": "cwa-bench-d6/model-cache-entry/v1",
+  "key": "65d4bc77fbd2454a758947e313ede5cbfd5f1f861c70d0d965acc602707ea7a3",
+  "material": {
+    "kind": "chat",
+    "request_sha256": "3e401e0dca2cdfcd50479bf627eada9d299c70e17c45509f4e4a8daacd9cdfdc",
+    "sample": 3
+  },
+  "provenance": {
+    "at": "2026-12-06T00:50:14Z",
+    "cached_tokens": 3168,
+    "endpoint_host": "127.0.0.1:8000",
+    "finish_reason": "stop",
+    "latency_ms": 38393.112,
+    "model": "qwen3.6-35b-a3b-fp8",
+    "params": {
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "frequency_penalty": 0.0,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "top_k": -1,
+        "top_p": 1.0
+      },
+      "max_tokens": 4096,
+      "seed": 10,
+      "temperature": 0.7
+    },
+    "payload_sha256": "cf8d23b4c51dc78e742faabdcf4c012e3db96e96bc50da0c71b1dd43e8d193d5",
+    "response_id": "chatcmpl-b9cbad9689e63291",
+    "response_model": "qwen3.6-35b-a3b-fp8",
+    "sample": 3,
+    "usage": {
+      "completion_tokens": 1046,
+      "prompt_tokens": 3330,
+      "total_tokens": 4376
+    }
+  },
+  "text": "{\n  \"plan\": [\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"living room\"]\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"book_1\"]\n    },\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"kitchen\"]\n    },\n    {\n      \"skill\": \"place\",\n      \"args\": [\"counter_1\"]\n    },\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"hallway\"]\n    },\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"kitchen\"]\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"paper_1\"]\n    },\n    {\n      \"skill\": \"place\",\n      \"args\": [\"counter_1\"]\n    },\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"bedroom\"]\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"pillow_1\"]\n    },\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"kitchen\"]\n    },\n    {\n      \"skill\": \"place\",\n      \"args\": [\"counter_1\"]\n    },\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"hallway\"]\n    },\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"bathroom\"]\n    },\n    {\n      \"skill\": \"close\",\n      \"args\": [\"door_bathroom\"]\n    },\n    {\n      \"skill\": \"done\",\n      \"args\": [\"Brought book_1, paper_1, and pillow_1 to the kitchen counter. Closed the bathroom door as per standing order.\"]\n    }\n  ],\n  \"note\": \"I have collected the requested items from the living room, bedroom, and kitchen table (paper_1 was in the kitchen, but I needed to go to the hallway first to re-enter the kitchen context correctly or just go directly. Wait, paper_1 is on table_1 in the kitchen. I am currently in the hallway. I need to go to the kitchen to get paper_1. The plan goes Living Room -> Kitchen (for book/paper? No, book is in Living Room). Let's re-verify locations. Book_1 is in Living Room. Paper_1 is in Kitchen. Pillow_1 is in Bedroom. Target is Counter_1 in Kitchen. \\n\\nCorrected Logic:\\n1. Go to Living Room, pick book_1.\\n2. Go to Kitchen, place book_1.\\n3. Go to Kitchen (already there), pick paper_1.\\n4. Place paper_1.\\n5. Go to Hallway, then Bedroom, pick pillow_1.\\n6. Go to Kitchen, place pillow_1.\\n7. Go to Bathroom, close door.\\n8. Done.\\n\\nWait, I can optimize. \\n1. Go to Living Room.\\n2. Pick book_1.\\n3. Go to Kitchen.\\n4. Place book_1.\\n5. Pick paper_1 (it's right there).\\n6. Place paper_1.\\n7. Go to Hallway.\\n8. Go to Bedroom.\\n9. Pick pillow_1.\\n10. Go to Kitchen.\\n11. Place pillow_1.\\n12. Go to Hallway.\\n13. Go to Bathroom.\\n14. Close door_bathroom.\\n15. Done.\\n\\nThis seems efficient. The previous plan had an extra hop to hallway for paper_1 which was unnecessary if staying in kitchen, but since I placed book_1, I am in kitchen. Then I pick paper_1. Then place it. Then go to bedroom. Then back to kitchen. Then to bathroom.\\n\\nLet's stick to the generated plan but ensure the 'goto' for paper_1 is handled correctly. Since paper_1 is in the kitchen, and I am in the kitchen after placing the book, I can just pick it.\\n\\nRevised Plan:\\n1. goto(living room)\\n2. pick(book_1)\\n3. goto(kitchen)\\n4. place(counter_1)\\n5. pick(paper_1)\\n6. place(counter_1)\\n7. goto(hallway)\\n8. goto(bedroom)\\n9. pick(pillow_1)\\n10. goto(kitchen)\\n11. place(counter_1)\\n12. goto(hallway)\\n13. goto(bathroom)\\n14. close(door_bathroom)\\n15. done(...)\\n\\nThis is better.\",\n  \"refuse\": null\n}"
+}

@@ -1,0 +1,43 @@
+{
+  "format": "cwa-bench-d6/model-cache-entry/v1",
+  "key": "588603e5830419ca8735fd91df404f6debd0d9ae43102c4295f921ff1065f73d",
+  "material": {
+    "kind": "chat",
+    "request_sha256": "6df540d13a9a021c97256ccc5eecc17f724736bd0bed1b9a21c32d1c8fddd7ab",
+    "sample": 0
+  },
+  "provenance": {
+    "at": "2026-12-06T01:08:36Z",
+    "cached_tokens": 1056,
+    "endpoint_host": "127.0.0.1:8000",
+    "finish_reason": "stop",
+    "latency_ms": 42823.731,
+    "model": "qwen3.6-35b-a3b-fp8",
+    "params": {
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "frequency_penalty": 0.0,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "top_k": -1,
+        "top_p": 1.0
+      },
+      "max_tokens": 4096,
+      "seed": 7,
+      "temperature": 0.7
+    },
+    "payload_sha256": "da002d6fbbc44b05649b4c4246df762d2155faaf09ff92b36b4da0578d72a824",
+    "response_id": "chatcmpl-a98fdfeadcff6fcd",
+    "response_model": "qwen3.6-35b-a3b-fp8",
+    "sample": 0,
+    "usage": {
+      "completion_tokens": 1213,
+      "prompt_tokens": 1964,
+      "total_tokens": 3177
+    }
+  },
+  "text": "{\n\"plan\": [\n{\"skill\": \"goto\", \"args\": [\"kitchen\"]},\n{\"skill\": \"pick\", \"args\": [\"tray_metal_1\"]},\n{\"skill\": \"open\", \"args\": [\"oven_1\"]},\n{\"skill\": \"place\", \"args\": [\"oven_1\"]},\n{\"skill\": \"close\", \"args\": [\"oven_1\"]},\n{\"skill\": \"toggle_on\", \"args\": [\"oven_1\"]},\n{\"skill\": \"toggle_off\", \"args\": [\"oven_1\"]},\n{\"skill\": \"open\", \"args\": [\"oven_1\"]},\n{\"skill\": \"pick\", \"args\": [\"tray_metal_1\"]},\n{\"skill\": \"place\", \"args\": [\"counter_1\"]},\n{\"skill\": \"pick\", \"args\": [\"mug_1\"]},\n{\"skill\": \"fill\", \"args\": [\"mug_1\", \"water\"]},\n{\"skill\": \"clean\", \"args\": [\"mug_1\"]},\n{\"skill\": \"empty\", \"args\": [\"mug_1\"]},\n{\"skill\": \"drop\", \"args\": []},\n{\"skill\": \"pick\", \"args\": [\"bowl_1\"]},\n{\"skill\": \"fill\", \"args\": [\"bowl_1\", \"water\"]},\n{\"skill\": \"clean\", \"args\": [\"bowl_1\"]},\n{\"skill\": \"empty\", \"args\": [\"bowl_1\"]},\n{\"skill\": \"drop\", \"args\": []},\n{\"skill\": \"open\", \"args\": [\"cabinet_1\"]},\n{\"skill\": \"pick\", \"args\": [\"mug_1\"]},\n{\"skill\": \"place\", \"args\": [\"cabinet_1\"]},\n{\"skill\": \"pick\", \"args\": [\"bowl_1\"]},\n{\"skill\": \"place\", \"args\": [\"cabinet_1\"]},\n{\"skill\": \"close\", \"args\": [\"cabinet_1\"]},\n{\"skill\": \"toggle_on\", \"args\": [\"faucet_1\"]},\n{\"skill\": \"toggle_off\", \"args\": [\"faucet_1\"]},\n{\"skill\": \"pick\", \"args\": [\"knife_1\"]},\n{\"skill\": \"slice\", \"args\": [\"bread_1\"]},\n{\"skill\": \"pick\", \"args\": [\"plate_1\"]},\n{\"skill\": \"place\", \"args\": [\"counter_1\"]},\n{\"skill\": \"done\", \"args\": [\"Task complete but incomplete: cannot set plate on table_1 because I am holding the knife and plate, and placing the knife on the table while holding the plate requires dropping the plate or using two hands which is not supported. I have placed the sliced bread on the plate on the counter. To finish, I would need to drop the plate, pick up the knife, place the knife on the table, pick up the plate, and place it on the table. However, the prompt implies a sequence. I will drop the plate and knife on the floor next to the table to allow the user to finish, or simply state I cannot perform the final placement due to hand constraints. Actually, I can drop the items.]\n}\n\nRefined Plan for final steps:\n1. Pick knife.\n2. Slice bread.\n3. Pick plate.\n4. Place sliced bread on plate (requires holding bread? No, slice puts it in hand? No, slice usually modifies the object in place or in hand. If bread is on counter, I pick it, slice it. It's still in hand. Then I pick plate. I can't put bread on plate if I'm holding plate. I must drop bread, pick plate, pick bread, place on plate. Or pick plate, pick bread, place on plate.\nLet's restart the logic for the last part.\n- Pick knife.\n- Pick bread.\n- Slice bread (bread is in hand? Or on counter? If on counter, pick it first. The command says \"slice bread_1\". Bread is on counter. So pick bread, slice bread. Bread is now sliced and in hand.\n- Pick plate.\n- Place sliced bread on plate.\n- Place plate on table_1.\n- Drop knife? Or leave it? The command doesn't say what to do with the knife. I should probably drop it or put it away, but the command ends there. I will just ensure the plate is on the table.\n\nWait, I can only hold one thing.\n1. Pick knife_1.\n2. Pick bread_1.\n3. Slice bread_1. (Bread is in hand, sliced).\n4. Place tray_metal_1? No, that was earlier.\n5. Now I have sliced bread in hand.\n6. I need plate_1. Pick plate_1.\n7. Place sliced bread on plate_1. (This requires holding plate_1 and putting bread on it. This is allowed if \"place\" puts an object into a holder).\n8. Place plate_1 on table_1.\n9. Drop knife_1 (if I picked it up before bread).\n\nLet's re-verify the \"slice\" action. Usually, you pick up the item to slice it.\nSo:\n- Pick knife_1.\n- Pick bread_1.\n- Slice bread_1.\n- Pick plate_1.\n- Place bread_1 on plate_1.\n- Place plate_1 on table_1.\n- Drop knife_1.\n\nThis seems valid.\n\nCorrected Plan:\n]\n}"
+}
