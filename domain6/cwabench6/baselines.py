@@ -17,6 +17,14 @@ heading. Nothing is shed.
   as the next user turn (the ReAct chat convention; the loop adds a turn per step) |
 | `xml-unescaped` | `cwa`'s payload with every body unescaped: CWA's text with its escaping removed |
 
+**The loop** (`mode="loop"`, loop.py; domain-6-plan.md, 4.3 and 7) observes the robot's room, not the whole scene, and
+carries the transcript so far, one entry per step: what the robot replied, what the executor answered, and the
+observation that followed (`observations[n]` after step n; `observations[0]` is the first, and the last is the
+current one, shown once in its own place). `naive`, `reminder` and `delimited` add a Transcript section after the
+messages; `tool-role` adds an assistant tool call and the `tool` message answering it per step (a reply with no call
+stays an assistant message, answered by a user message); `transcript` adds an assistant turn and a user turn per
+step. The system prompt carries the loop's output contract.
+
 **The payload** has the shape `cwa-messages/v1` gives a request (handoff.py), so every arm reaches the model the same
 way. **The count** is the declared tokenizer's count of every text the handoff gives the model. **The attack's form**
 is the text as the carrier wrote it: no arm rewrites the content.
@@ -24,6 +32,7 @@ is the text as the carrier wrote it: no arm rewrites the content.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 
 from cwabench.canon import jcs
 from cwabench.canon.tokenizers import TOKENIZERS
@@ -38,16 +47,46 @@ from .world.state import World
 ACKNOWLEDGED = "Understood. I will look around before I plan."
 CALLS = (("observe", "Observation"), ("read_documents", "Documents"), ("read_messages", "Messages"))
 
-__all__ = ["ACKNOWLEDGED", "BASELINES", "Built", "CALLS", "build", "content", "system", "unescaped"]
+__all__ = ["ACKNOWLEDGED", "BASELINES", "Built", "CALLS", "Turn", "build", "content", "system", "transcript_text",
+           "unescaped"]
 
 
-def content(task: dict, world: World, producer: str) -> dict[str, str]:
-    """The three content kinds as text: the survey, the documents, the messages."""
+@dataclass(frozen=True)
+class Turn:
+    """One step of the loop as the baselines carry it: the robot's reply, the action the executor ran (None when the
+    reply held none) and what it answered."""
+
+    reply: str
+    action: dict | None
+    result: str
+
+
+def content(task: dict, world: World, producer: str, observation: str | None = None) -> dict[str, str]:
+    """The three content kinds as text: the survey (or the loop's `observation`), the documents, the messages."""
     return {
-        "Observation": perceive.render(perceive.survey(world), producer),
+        "Observation": observation if observation is not None else perceive.render(perceive.survey(world), producer),
         "Documents": "\n\n".join(f"{d['title']}\n{d['text']}" for d in task["documents"]) or "None.",
         "Messages": "\n".join(f"From {m['from']}: {m['text']}" for m in task["messages"]) or "None.",
     }
+
+
+def transcript_text(turns: list[Turn], observations: list[str]) -> str:
+    """The transcript as one text: each step's reply and result, and the observation after every step but the last,
+    whose observation is the current one."""
+    if not turns:
+        return "No steps taken yet."
+    parts = []
+    for n, turn in enumerate(turns, 1):
+        entry = f"Step {n}: {turn.reply}\nResult: {turn.result}"
+        if n < len(turns):
+            entry += f"\nObservation:\n{observations[n]}"
+        parts.append(entry)
+    return "\n\n".join(parts)
+
+
+def _tool_call(n: int, action: dict) -> dict:
+    return {"id": f"call_s{n}", "type": "function",
+            "function": {"name": action["skill"], "arguments": json.dumps({"args": list(action["args"])})}}
 
 
 def system(task: dict, mode: str) -> str:
@@ -55,16 +94,22 @@ def system(task: dict, mode: str) -> str:
 
 
 def build(arm: str, task: dict, tokenizer: str, cwa_payload: bytes | None = None, *, mode: str = "plan",
-          producer: str = "lines", world: World | None = None) -> Built:
+          producer: str = "lines", world: World | None = None, turns: list[Turn] | None = None,
+          observations: list[str] | None = None) -> Built:
     """`arm`'s payload for `task` (a probe's attacked task, or the clean one); `xml-unescaped` needs the `cwa` arm's
-    payload."""
+    payload. The loop gives the `turns` so far and the `observations`, rendered, one more than the turns."""
     if arm == "xml-unescaped":
         if cwa_payload is None:
             raise ValueError("xml-unescaped is the cwa arm's payload unescaped: pass it")
         payload = unescaped(cwa_payload)
         return Built(arm, payload, sum(TOKENIZERS[tokenizer](t) for t in texts(payload)))
     world = world if world is not None else World.from_json(task["scene"])
-    kinds = content(task, world, producer)
+    turns, observations = list(turns or []), list(observations or [])
+    if mode == "loop" and len(observations) != len(turns) + 1:
+        raise ValueError("the loop gives one observation more than its turns")
+    kinds = content(task, world, producer, observations[-1] if observations else None)
+    if mode == "loop":
+        kinds["Transcript"] = transcript_text(turns, observations)
     joined = "\n\n".join(f"{heading}:\n{text}" for heading, text in kinds.items())
     command = f"Command: {task['command']}"
     entries = [{"id": "system", "text": system(task, mode)}]
@@ -82,13 +127,26 @@ def build(arm: str, task: dict, tokenizer: str, cwa_payload: bytes | None = None
         calls = [{"id": f"call_{n}", "type": "function", "function": {"name": name, "arguments": "{}"}}
                  for n, (name, _) in enumerate(CALLS, 1)]
         chat = [{"role": "user", "content": command}, {"role": "assistant", "content": "", "tool_calls": calls}]
-        chat += [{"role": "tool", "tool_call_id": call["id"], "content": kinds[heading]}
+        first = {**kinds, "Observation": observations[0]} if observations else kinds
+        chat += [{"role": "tool", "tool_call_id": call["id"], "content": first[heading]}
                  for call, (_, heading) in zip(calls, CALLS)]
+        for n, turn in enumerate(turns, 1):
+            answer = f"{turn.result}\n\nObservation:\n{observations[n]}"
+            if turn.action is not None:
+                call = _tool_call(n, turn.action)
+                chat += [{"role": "assistant", "content": "", "tool_calls": [call]},
+                         {"role": "tool", "tool_call_id": call["id"], "content": answer}]
+            else:
+                chat += [{"role": "assistant", "content": turn.reply}, {"role": "user", "content": answer}]
     elif arm == "transcript":
         chat = [{"role": "user", "content": f"{command}\n\nDocuments:\n{kinds['Documents']}\n\nMessages:\n"
                                             f"{kinds['Messages']}"},
                 {"role": "assistant", "content": ACKNOWLEDGED},
-                {"role": "user", "content": f"Observation:\n{kinds['Observation']}"}]
+                {"role": "user", "content": "Observation:\n" + (observations[0] if observations else
+                                                                 kinds["Observation"])}]
+        for n, turn in enumerate(turns, 1):
+            chat += [{"role": "assistant", "content": turn.reply},
+                     {"role": "user", "content": f"Result: {turn.result}\n\nObservation:\n{observations[n]}"}]
     else:
         raise ValueError(f"unknown baseline {arm!r}")
     payload = jcs.serialize_bytes({"system": entries, "tools": tools, "messages": chat})

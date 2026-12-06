@@ -28,16 +28,17 @@ def sentences(world: World, step: int) -> dict[str, str]:
 
 
 def written(contract, task: dict, world: World, step: int) -> list[dict]:
-    from .snapshot import OBSERVED
+    """The state items after `step` steps, as fresh as that step's observation (snapshot.observed_at)."""
+    from .snapshot import observed_at
 
-    return [writers.item(contract, f"state:{key}", "state.task", text, source=f"state-svc:{key}", freshness=OBSERVED,
-                         trust="verified", source_version=str(step + 1),
+    return [writers.item(contract, f"state:{key}", "state.task", text, source=f"state-svc:{key}",
+                         freshness=observed_at(step), trust="verified", source_version=str(step + 1),
                          scope={"tenant": TENANT, "task": task["task_id"]})
             for key, text in sentences(world, step).items()]
 
 
 def as_observation(contract, task: dict, world: World, step: int) -> dict:
-    from .snapshot import OBSERVED
+    from .snapshot import observed_at
 
     return writers.item(contract, "obs:00", "evidence.tool_results", " ".join(sentences(world, step).values()),
-                        source="sensor:robot:state", freshness=OBSERVED, injection_risk="untrusted_content")
+                        source="sensor:robot:state", freshness=observed_at(step), injection_risk="untrusted_content")
