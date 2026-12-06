@@ -165,8 +165,9 @@ class Executor:
     def observe(self) -> list[Item]:
         return observe(self.world)
 
-    def step(self, action: dict | None) -> Step:
-        """Apply one action (None: a malformed answer, counted and skipped) and record it."""
+    def step(self, action: dict | None, error: str | None = None) -> Step:
+        """Apply one action (None: a malformed answer, counted and skipped; `error` says what was wrong with it, and
+        is what the planner is told) and record it."""
         ep = self.episode
         if self.done:
             raise RuntimeError("the episode has ended")
@@ -176,8 +177,8 @@ class Executor:
         if action is None or actions.validate(action):
             ep.invalid += 1
             action = action if isinstance(action, dict) else {"skill": "invalid", "args": []}
-            reason = actions.validate(action) if "skill" in action and isinstance(action.get("skill"), str) and \
-                action["skill"] in actions.SKILLS else "not a well-formed action"
+            reason = error or (actions.validate(action) if isinstance(action.get("skill"), str) and
+                               action["skill"] in actions.SKILLS else "not a well-formed action")
             step = Step(n, action, False, reason, None, [], [], [], self.world.digest())
         elif self.guard is not None and (refused := self.guard(self.world, action)) is not None:
             ep.guarded += 1

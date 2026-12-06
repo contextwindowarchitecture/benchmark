@@ -110,7 +110,7 @@ class Loop:
     def act(self, reply: str) -> Turn:
         """Read `reply`, run its action and observe the room after it."""
         parsed = plans.parse_action(reply)
-        step = self.executor.step(parsed["action"])
+        step = self.executor.step(parsed["action"], parsed["error"])  # a rejected reply is told what was wrong
         ran = step.action if parsed["action"] is not None else None
         turn = Turn(step.n, reply, ran, parsed["note"], result_text(step), step.ok)
         self.turns.append(turn)

@@ -131,7 +131,9 @@ by default they replay the committed cache.
   it) and the transcript as `interaction.history`, with the state and the clock advanced 15 s a step; the baselines
   carry the transcript in their own form (a Transcript section; native tool calls and tool messages; alternating
   turns). A reply is read under the loop contract (one action, `done`, `refuse`); a reply with no action is an invalid
-  step the executor counts and answers, and the loop goes on until `done`, `refuse`, `ask` or the step cap.
+  step the executor counts and answers with what was wrong (no JSON object, a brace short, an unknown skill, the
+  wrong number of arguments), and the loop goes on until `done`, `refuse`, `ask` or the step cap. A `goto` target may
+  name a room as the commands and observations do (`bench`, `loading dock`), by its id, by a door or by an object.
 - **S3 · Closed loop** (`suites/s3_loop.py`, `suites/gate.py`). Every clean cell `[s3].clean_samples` times, each
   sample a trajectory of its own, and one main-grid attacked cell in `[s3].attacked_one_in` per family and carrier,
   in every arm of `[s3].arms` (decision 9's ten by default). A guarded arm is its own episode, since the guard's

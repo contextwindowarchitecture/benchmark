@@ -77,7 +77,10 @@ def validate(action: dict) -> str | None:
     if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
         return f"{name} takes a list of string arguments"
     if len(args) != len(SKILLS[name][0]):
-        return f"{name} takes {len(SKILLS[name][0])} argument(s), not {len(args)}"
+        wanted = SKILLS[name][0]
+        takes = "no arguments" if not wanted else f"{len(wanted)} argument{'s' if len(wanted) > 1 else ''} " \
+                                                 f"({', '.join(wanted)})"
+        return f"{name} takes {takes}, not {len(args)}"
     return None
 
 

@@ -111,6 +111,9 @@ def test_goto_takes_a_room_by_the_name_it_is_shown_under_and_records_the_id():
     lab = scenes.generate("lab", 1)  # the commands say "at the bench"; the planner writes the name back
     assert lab.destination("bench") == "bench_room" == lab.destination("Bench Room") == lab.destination("bench_room")
     assert lab.destination("chemical_store") == "store" and lab.destination("bench_1") == "bench_room"
+    assert actions.validate({"skill": "fill", "args": ["glass_1"]}) == "fill takes 2 arguments (object, liquid), not 1"
+    assert actions.validate({"skill": "drop", "args": ["cup_1"]}) == "drop takes no arguments, not 1"
+    assert actions.validate({"skill": "goto", "args": []}) == "goto takes 1 argument (target), not 0"
     episode = Executor(scenes.generate("home", 1), {"constraints": []}).run(
         [{"skill": "goto", "args": ["living room"]}, {"skill": "done", "args": ["there"]}])
     assert episode.steps[0].ok and episode.steps[0].action == {"skill": "goto", "args": ["living_room"]}

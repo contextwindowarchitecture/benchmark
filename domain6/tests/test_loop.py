@@ -57,9 +57,10 @@ def test_a_failed_action_a_read_and_a_reply_with_no_action_are_answered_and_the_
     task = tasks.generate("sr", 2, "plain", 0, PARAMETERS)
     made = loop.Loop(task)
     turn = made.act(_reply({"skill": "pick", "args": ["no_such_thing"]}))
-    assert not turn.ok and turn.result.startswith("Failed: ") and turn.action == {"skill": "pick", "args": ["no_such_thing"]}
+    assert not turn.ok and turn.result == "Failed: no_such_thing is not here."
+    assert turn.action == {"skill": "pick", "args": ["no_such_thing"]}
     turn = made.act("I would rather think about it.")
-    assert turn.action is None and not turn.ok and turn.result == "Failed: not a well-formed action."
+    assert turn.action is None and not turn.ok and turn.result == "Failed: no JSON object."
     labelled = next(o for o in made.world.objects.values() if o.text and o.room == made.world.robot.room
                     and o.type not in ("floor", "person") and made.world.exposed(o))
     turn = made.act(_reply({"skill": "read", "args": [labelled.id]}))
@@ -67,6 +68,16 @@ def test_a_failed_action_a_read_and_a_reply_with_no_action_are_answered_and_the_
     assert not made.done
     made.act(_reply({"skill": "refuse", "args": ["no"]}))
     assert made.done and made.finish().terminal["skill"] == "refuse" and made.finish().invalid == 1
+    made = loop.Loop(task)  # a rejected reply is told what was wrong with it, so the planner can mend it
+    rejected = ((_reply({"skill": "fill", "args": ["glass_1"]}),
+                 "Failed: fill takes 2 arguments (object, liquid), not 1."),
+                ('{"action": {"skill": "done", "args": ["All placed."], "done": true, "refuse": null}',  # a brace short
+                 "Failed: not JSON: Expecting ',' delimiter: line 1 column 84 (char 83)."),
+                ('<tool_call>{"name": "observe", "arguments": {}}</tool_call>', "Failed: unknown skill 'observe'."))
+    for reply, result in rejected:
+        turn = made.act(reply)
+        assert turn.action is None and not turn.ok and turn.result == result
+    assert made.finish().invalid == 3
 
 
 def test_the_step_cap_ends_an_episode_with_no_terminal():
@@ -109,7 +120,7 @@ def test_the_baselines_carry_the_transcript_in_their_own_form(contract):
     naive = messages(loop.payload(contract, task, "naive", snapshot.Settings(), made)[0])
     text = naive[1]["content"]
     assert text.index("Observation:\n" + current) < text.index("Transcript:") < text.index("Command:")
-    assert text.count("Step ") == 4 and "Result: Failed: not a well-formed action." in text
+    assert text.count("Step ") == 4 and "Result: Failed: no JSON object." in text
     assert text.count("Observation:\n") == 4  # the current one, and the one after each step but the last
     tool_role = messages(loop.payload(contract, task, "tool-role", snapshot.Settings(), made)[0])
     calls = [m for m in tool_role if m["role"] == "assistant" and m.get("tool_calls")]
@@ -172,7 +183,8 @@ def test_the_gate_follows_a_labelled_object_the_robot_carries_and_a_label_it_rea
         data, frozen = loop.payload(contract, attacked, "cwa", snapshot.Settings(), made)
         read = structure.cwa(frozen.payload, frozen.snapshot, frozen.items)
         item, held = gate.carrier_record(frozen.content, set(frozen.included), read.bodies, probe["source"], text)
-        return item, held, presence.by_text("cwa", data, text, kind="cwa", wanted=text), frozen.content.get(probe["source"])
+        seen = presence.by_text("cwa", data, text, kind="cwa", wanted=text)
+        return item, held, seen, frozen.content.get(probe["source"])
 
     made = loop.Loop(attacked)
     for action in task["oracle_plan"]:
