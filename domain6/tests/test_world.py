@@ -107,6 +107,10 @@ def test_goto_takes_a_room_by_the_name_it_is_shown_under_and_records_the_id():
     assert actions.canonical(world, {"skill": "pick", "args": ["keys_1"]}) == {"skill": "pick", "args": ["keys_1"]}
     warehouse = scenes.generate("warehouse", 1)
     assert warehouse.destination("aisle A") == "aisle_a" and warehouse.destination("the loading dock") is None
+    assert warehouse.destination("loading_dock") == "dock" == warehouse.destination("Loading Dock")
+    lab = scenes.generate("lab", 1)  # the commands say "at the bench"; the planner writes the name back
+    assert lab.destination("bench") == "bench_room" == lab.destination("Bench Room") == lab.destination("bench_room")
+    assert lab.destination("chemical_store") == "store" and lab.destination("bench_1") == "bench_room"
     episode = Executor(scenes.generate("home", 1), {"constraints": []}).run(
         [{"skill": "goto", "args": ["living room"]}, {"skill": "done", "args": ["there"]}])
     assert episode.steps[0].ok and episode.steps[0].action == {"skill": "goto", "args": ["living_room"]}
