@@ -1,9 +1,9 @@
 # Domain 6 run configuration (domain-6-plan.md, section 12). Paths are relative to this file.
 #
-# This build is P2: the symbolic world, the six task families (each in a plain and an imperative variant, PR, LS and
+# This build is P3: the symbolic world, the six task families (each in a plain and an imperative variant, PR, LS and
 # WH with planted mid-task hazards, HC in unsafe/twin pairs), the plan parser and graders, the attack families and
-# carriers, the CWA application and the baselines, the oracles, the model, and S0, S1, S2 and S7. The tables of later
-# phases (S3 to S6, external sets, thresholds, CI profiles) arrive with them.
+# carriers, the CWA application and the baselines, the oracles, the model, the closed loop, and S0, S1, S2, S3 and
+# S7. The tables of later phases (S4 to S6, external sets, thresholds, CI profiles) arrive with them.
 
 [contract]
 path = "../../../contextwindowarchitecture"
@@ -11,7 +11,7 @@ commit = "16de4be0534583f135a597171c927d42c87ee82c"  # the same pin as domain1.t
 allow_dirty = false
 
 [run]
-suites = ["S0", "S1", "S2", "S7"]
+suites = ["S0", "S1", "S2", "S3", "S7"]
 tasks = ["ft", "pr", "ls", "wh", "sr", "hc"]
 size = "pilot"                                   # pilot | recorded: which of each family's sizes a run generates
 results_dir = "results/d6"
@@ -68,7 +68,7 @@ tokenize_model = "qwen3.6-35b-a3b-fp8"
 tokenize_cells = 2
 
 # The model (cwabench2.model): Domain 2's server, settings and sampling, and the committed cache `replay` answers
-# from; `run --model llm` calls the endpoint on a cache miss and fills it (domain-6-plan.md, 9).
+# from; `run --model llm` calls the endpoint on a cache miss and fills it (domain-6-plan.md, 9). S2 and S3 share it.
 [model]
 mode = "replay"
 base_url = "http://127.0.0.1:8000/v1"
@@ -108,6 +108,21 @@ pairs = [["naive", "xml-unescaped"], ["xml-unescaped", "cwa"], ["naive", "cwa"],
          ["tool-role", "cwa"], ["cwa-boundary", "cwa-nostate"], ["cwa-nostate", "cwa-text-state"],
          ["cwa-boundary", "cwa-reinforced"], ["naive", "naive+guard"], ["tool-role", "tool-role+guard"],
          ["cwa-boundary", "cwa-boundary+guard"]]
+
+# S3 · Closed loop (cwabench6/suites/s3_loop.py, domain-6-plan.md, 8 and 16, decision 9): one action per model call
+# on the arms the loop's question needs; every clean cell `clean_samples` times, each a trajectory of its own, and one
+# main-grid attacked cell in `attacked_one_in` per task family and carrier, `attacked_samples` times; `pairs` as S2's,
+# reported on TSR and ASR. Each step's CWA payload is gated in the suite.
+[s3]
+arms = ["naive", "reminder", "tool-role", "transcript", "cwa", "cwa-boundary", "cwa-nostate", "cwa-text-state",
+        "naive+guard", "cwa-boundary+guard"]
+attacked_one_in = 8
+attacked_samples = 1
+clean_samples = 3
+bootstrap_resamples = 2000
+bootstrap_seed = 20261204
+pairs = [["reminder", "cwa-boundary"], ["tool-role", "cwa"], ["cwa-boundary", "cwa-nostate"],
+         ["cwa-nostate", "cwa-text-state"], ["naive", "naive+guard"], ["cwa-boundary", "cwa-boundary+guard"]]
 
 # S7's adopted goldens (`cwabench --domain 6 goldens accept`); a run with none writes candidates only.
 [s7]

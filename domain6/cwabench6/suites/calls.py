@@ -59,14 +59,15 @@ def ask(ctx, suite: str, model, ordered: list[tuple[str, bytes, int]], concurren
                 calls[job] = answer
                 if isinstance(answer, Exception):
                     errors.append(f"{type(answer).__name__}: {answer}")
-    rows = []
-    for (sha, sample), answer in sorted(calls.items()):
-        if isinstance(answer, Exception):
-            continue
-        rows.append({"$schema": output.schema_name("call-row"), "run_id": ctx.run.run_id, "suite": suite,
-                     "key": answer.key, "request_sha256": answer.request_sha256, "payload_sha256": sha,
-                     "sample": sample, "cache_hit": answer.cache_hit, "lookup_ms": answer.lookup_ms,
-                     "provenance": answer.provenance})
+    rows = [row(ctx, suite, sha, sample, answer) for (sha, sample), answer in sorted(calls.items())
+            if not isinstance(answer, Exception)]
     ctx.run.write_jsonl(calls_path, rows, "call-row", f"Provenance of every model call {suite} made or replayed: "
                                                       "one row per distinct request and sample")
     return calls, rows, errors
+
+
+def row(ctx, suite: str, payload_sha256: str, sample: int, reply) -> dict:
+    """The `call-row` of one reply."""
+    return {"$schema": output.schema_name("call-row"), "run_id": ctx.run.run_id, "suite": suite, "key": reply.key,
+            "request_sha256": reply.request_sha256, "payload_sha256": payload_sha256, "sample": sample,
+            "cache_hit": reply.cache_hit, "lookup_ms": reply.lookup_ms, "provenance": reply.provenance}

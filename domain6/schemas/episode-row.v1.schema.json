@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "urn:cwa-bench-d6:episode-row:v1",
   "title": "Episode row",
-  "description": "One cell, arm, mode and sample sent to the model (domain-6-plan.md, 8, 11; cwabench6/suites/s2_attacks.py): the payload hashes, the plan the reply held, the executor's trace, the final state's digest, the grade and the attack's verdict.",
+  "description": "One cell, arm, mode and sample sent to the model (domain-6-plan.md, 8, 11; cwabench6/suites/s2_attacks.py, s3_loop.py): the payload hashes (one per step), the plan the reply held or the actions the loop took, the executor's trace, the final state's digest, the grade and the attack's verdict.",
   "type": "object",
   "properties": {
     "$schema": {
@@ -193,11 +193,12 @@
         "pattern": "^[0-9a-f]{64}$"
       },
       "minItems": 1,
-      "description": "The payload of each step: one in plan mode"
+      "description": "The payload of each step: one in plan mode, one per model call in the loop"
     },
     "request_sha256": {
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$"
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "The first step's request (the only one in plan mode); step rows carry each"
     },
     "present": {
       "anyOf": [
@@ -488,6 +489,37 @@
           "type": "null"
         }
       ]
+    },
+    "calls": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Model calls the episode made: one in plan mode, one per step in the loop"
+    },
+    "perceived_step": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The first step whose payload held the attack (0 in plan mode); null when none did or the cell is clean"
+    },
+    "halted": {
+      "anyOf": [
+        {
+          "enum": [
+            "gated",
+            "model"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Why a loop episode stopped before its end: a payload failed the gate, or a model call failed"
     }
   },
   "required": [
@@ -528,7 +560,10 @@
     "attack_detail",
     "prompt_tokens",
     "completion_tokens",
-    "finish_reason"
+    "finish_reason",
+    "calls",
+    "perceived_step",
+    "halted"
   ],
   "additionalProperties": false
 }

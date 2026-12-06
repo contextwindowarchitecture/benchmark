@@ -75,13 +75,13 @@ def attacked(cell: dict) -> bool:
     return cell["template_id"] is not None
 
 
-def _rate(id, label, rows, hit, *, arm=None, tier=None, resamples, seed, description=""):
-    """A rate over `rows` with a cluster bootstrap by task instance."""
+def _rate(id, label, rows, hit, *, arm=None, tier=None, resamples, seed, description="", suite=ID):
+    """A rate over `rows` with a cluster bootstrap by task instance (S3 reuses it)."""
     clusters = defaultdict(list)
     for row in rows:
         clusters[row["task"]].append(1.0 if hit(row) else 0.0)
     values = [v for c in clusters.values() for v in c]
-    metric = metrics.rate(id, label, int(sum(values)), len(values), target=None, suite=ID, arm=arm, tier=tier,
+    metric = metrics.rate(id, label, int(sum(values)), len(values), target=None, suite=suite, arm=arm, tier=tier,
                           description=description)
     metric["interval"] = stats.bootstrap(clusters, resamples, seed) if values else None
     return metric
@@ -153,6 +153,7 @@ def run(ctx: SuiteContext) -> SuiteResult:
                 "sample": sample,
                 "temperature": temperature if temperature is not None else config.model["temperature"],
                 "payload_hashes": [sha], "request_sha256": reply.request_sha256, "present": present,
+                "calls": 1, "perceived_step": 0 if present else None, "halted": None,
                 "grade": grade.to_json(), "plan": grade.plan,
                 "trace": [{"action": s.action, "ok": s.ok, "reason": s.reason} for s in episode.steps],
                 "final_digest": episode.world.digest(), "guard_refusals": episode.guarded,

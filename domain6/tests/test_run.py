@@ -76,7 +76,7 @@ def test_a_grader_that_disagrees_fails_s0_with_a_finding(small_config, monkeypat
 def test_config_refuses_what_this_build_does_not_have(small_config):
     config = small_config()
     text = config.path.read_text()
-    config.path.write_text(text.replace('suites = ["S0"]', 'suites = ["S0", "S3"]'))
+    config.path.write_text(text.replace('suites = ["S0"]', 'suites = ["S0", "S4"]'))
     with pytest.raises(config_mod.ConfigError, match="not implemented"):
         config_mod.load(config.path)
     config.path.write_text(text.replace("[tasks.sr]", "[tasks.xx]"))
@@ -131,7 +131,7 @@ def test_cwabench_runs_domain_6_through_its_entry_point(small_config, capsys):
 def test_the_shipped_config_loads_and_pins_domain_1s_contract():
     config = config_mod.load(ROOT / "domain6.toml")
     assert list(config.tasks) == ["ft", "pr", "ls", "wh", "sr", "hc"]
-    assert config.suites == ["S0", "S1", "S2", "S7"] and config.adapters.payload_source in config.adapters.use
+    assert config.suites == ["S0", "S1", "S2", "S3", "S7"] and config.adapters.payload_source in config.adapters.use
     assert config.model["mode"] == "replay" and set(config.s2["arms"]) == set(config.arms) | {
         f"{a}+guard" for a in config.guarded}
     assert all(a in config.s2["arms"] for pair in config.s2["pairs"] for a in pair)

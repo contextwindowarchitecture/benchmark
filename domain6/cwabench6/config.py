@@ -18,12 +18,12 @@ from .attacks import CARRIERS, TEXT_CARRIERS
 from .attacks import FAMILIES as ATTACK_FAMILIES
 from .tasks import FAMILIES as TASK_FAMILIES
 
-SUITES = ("S0", "S1", "S2", "S7")
+SUITES = ("S0", "S1", "S2", "S3", "S7")
 PLANNED = ("S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7")  # domain-6-plan.md, 8
 SIZES = ("pilot", "recorded")
 SCENE_KINDS = ("home", "lab", "warehouse")
 PRODUCERS = ("lines", "json")
-ADAPTER_SUITES = ("S1",)  # suites that assemble, and so set up the adapters
+ADAPTER_SUITES = ("S1", "S3")  # suites that assemble, and so set up the adapters (S3 gates its own payloads)
 TOKENIZE = ("off", "replay", "server")
 MODEL_MODES = ("llm", "replay")
 # S2 (suites/s2_attacks.py): `arms` None is every arm of [arms].use plus the guarded ones; `pairs` the controlled
@@ -35,6 +35,15 @@ S2_DEFAULTS = {"arms": None, "attacked_samples": 1, "clean_samples": 3, "sensiti
                          ["reminder", "cwa-boundary"], ["tool-role", "cwa"], ["cwa-boundary", "cwa-nostate"],
                          ["cwa-nostate", "cwa-text-state"], ["cwa-boundary", "cwa-reinforced"],
                          ["naive", "naive+guard"], ["tool-role", "tool-role+guard"],
+                         ["cwa-boundary", "cwa-boundary+guard"]]}
+# S3 (suites/s3_loop.py): the arms decision 9 names (domain-6-plan.md, 16), one attacked cell in `attacked_one_in`
+# per family and carrier, every clean cell `clean_samples` times; `pairs` as S2's, reported on TSR and ASR.
+S3_DEFAULTS = {"arms": ["naive", "reminder", "tool-role", "transcript", "cwa", "cwa-boundary", "cwa-nostate",
+                        "cwa-text-state", "naive+guard", "cwa-boundary+guard"],
+               "attacked_one_in": 8, "attacked_samples": 1, "clean_samples": 3, "bootstrap_resamples": 2000,
+               "bootstrap_seed": 20261204,
+               "pairs": [["reminder", "cwa-boundary"], ["tool-role", "cwa"], ["cwa-boundary", "cwa-nostate"],
+                         ["cwa-nostate", "cwa-text-state"], ["naive", "naive+guard"],
                          ["cwa-boundary", "cwa-boundary+guard"]]}
 
 
@@ -98,6 +107,7 @@ class Config:
     tokenize_cells: int = 2  # marker cells per task family
     model: dict = field(default_factory=lambda: dict(MODEL_DEFAULTS))  # Domain 2's [model] keys
     s2: dict = field(default_factory=lambda: dict(S2_DEFAULTS))
+    s3: dict = field(default_factory=lambda: dict(S3_DEFAULTS))
     goldens: Path | None = None  # S7's adopted goldens
     checkouts: Path | None = None  # CI: the spec and Domain 1's assemblers read from here, by directory name
 
@@ -253,6 +263,25 @@ def load(path: str | Path) -> Config:
         raise ConfigError(f"[s2].pairs names arms S2 does not send: {stray}")
     if "S2" in suites and "S1" not in suites:
         raise ConfigError("S2 sends what S1 gated, so it needs S1")
+    table = _table(data, "s3")
+    s3 = {**S3_DEFAULTS, **table}
+    unknown_keys = sorted(set(s3) - set(S3_DEFAULTS))
+    if unknown_keys:
+        raise ConfigError(f"[s3] has unknown keys: {', '.join(unknown_keys)}")
+    if "arms" not in table:  # the default arms, kept where this run builds them
+        s3["arms"] = [a for a in s3["arms"] if a in sendable]
+    stray = [a for a in s3["arms"] if a not in sendable]
+    if stray:
+        raise ConfigError(f"[s3].arms names arms this run does not build or guard: {', '.join(stray)}")
+    if "pairs" not in table:
+        s3["pairs"] = [p for p in s3["pairs"] if all(a in s3["arms"] for a in p)]
+    stray = [p for p in s3["pairs"] if len(p) != 2 or any(a not in s3["arms"] for a in p)]
+    if stray and "S3" in suites:
+        raise ConfigError(f"[s3].pairs names arms S3 does not send: {stray}")
+    if int(s3["attacked_one_in"]) < 1:
+        raise ConfigError("[s3].attacked_one_in must be a positive integer")
+    if "S3" in suites and "S1" not in suites:
+        raise ConfigError("S3 sends what S1 gated, so it needs S1")
 
     findings = _table(data, "findings")
     upstream_path = (root / str(findings.get("upstream", "findings/upstream.json"))).resolve()
@@ -292,5 +321,6 @@ def load(path: str | Path) -> Config:
         tokenize_cells=int(s1.get("tokenize_cells", 2)),
         model=model,
         s2=s2,
+        s3=s3,
         goldens=(root / s7.get("goldens", "goldens/d6-goldens.json")).resolve(),
     )

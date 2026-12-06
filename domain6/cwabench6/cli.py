@@ -87,7 +87,7 @@ def main(argv: list[str] | None = None) -> int:
                          help="S1's tokenizer check, overriding [s1].tokenize: server asks the served model's "
                               "tokenizer on a cache miss")
     run_cmd.add_argument("--model", choices=config_mod.MODEL_MODES,
-                         help="S2's model mode, overriding [model].mode: llm calls the endpoint on a cache miss")
+                         help="S2 and S3's model mode, overriding [model].mode: llm calls the endpoint on a cache miss")
     run_cmd.add_argument("--concurrency", type=_positive, metavar="N",
                          help="model calls in flight, overriding [model].concurrency")
     run_cmd.add_argument("--base-url", metavar="URL", help="the server for S2's model and S1's tokenizer check, "
