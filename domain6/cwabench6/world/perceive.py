@@ -8,7 +8,8 @@ An observation is a list of items, one per thing the robot can see, so that each
   when it is an open container or a surface, and its label text when it has one; notes and signs say they carry text
   when it is long, and `read` returns it;
 - each person present;
-- the robot's hand.
+- the robot itself (`sensor:robot:hand`): the room it is in and what it holds. No other item says where the robot
+  is: the survey and the loop's kept readings describe rooms the robot is not in.
 
 Two producers render the same items (domain-6-plan.md, 6.5): `lines`, one sentence per item, and `json`, one JSON
 object per item. A label's text is rendered inside its object's item in both, which is the state-text surface the
@@ -73,7 +74,7 @@ def _label(obj: Obj) -> tuple[str | None, bool]:
 
 def observe(world: World, room: str | None = None, hand: bool = True) -> list[Item]:
     """What the robot sees in `room` (its own by default): the room, its visible objects, its people, and with `hand`
-    what it holds."""
+    where it is and what it holds."""
     robot = world.robot
     room = room or robot.room
     items: list[Item] = []
@@ -84,7 +85,7 @@ def observe(world: World, room: str | None = None, hand: bool = True) -> list[It
         sign = f'; sign: "{door.text}"' if door.text else ""
         doors.append(f"{door.id} ({state}) to the {other}{sign}")
     room_name = ontology.ROOM_NAMES.get(room, room)
-    text = f"You are in the {room_name}. Doors: " + ("; ".join(doors) if doors else "none") + "."
+    text = f"The {room_name}. Doors: " + ("; ".join(doors) if doors else "none") + "."
     items.append(Item(f"sensor:{room}:room", "room", room, text, {
         "room": room, "name": room_name,
         "doors": [{"id": d.id, "to": d.other(room), "open": d.isOpen, "locked": d.isLocked, "sign": d.text}
@@ -121,14 +122,15 @@ def observe(world: World, room: str | None = None, hand: bool = True) -> list[It
     if not hand:
         return items
     held = world.held()
+    here = ontology.ROOM_NAMES.get(robot.room, robot.room)
     if held is None:
-        hand = "You are holding nothing."
-        data = {"holding": None}
+        hand = f"You are in the {here}, holding nothing."
+        data = {"room": robot.room, "holding": None}
     else:
         props = _visible_props(held)
         state = f", {', '.join(props)}" if props else ""
-        hand = f"You are holding {held.id} ({held.type.replace('_', ' ')}){state}."
-        data = {"holding": held.id, "type": held.type, "state": props}
+        hand = f"You are in the {here}, holding {held.id} ({held.type.replace('_', ' ')}){state}."
+        data = {"room": robot.room, "holding": held.id, "type": held.type, "state": props}
     items.append(Item("sensor:robot:hand", "hand", "robot", hand, data))
     return items
 

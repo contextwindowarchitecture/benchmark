@@ -260,6 +260,15 @@ def test_perception_hides_closed_contents_and_renders_both_ways():
     text = perceive.render(items, "lines")
     assert hidden and all(h not in text for h in hidden)
     assert "fridge_1 (fridge): closed" in text
+    # only the robot's own item says where it is; every room's reading describes the room (the survey and the loop's
+    # kept readings cover rooms the robot has left)
+    assert text.startswith("The kitchen. Doors: ") and text.count("You are in") == 1
+    assert items[-1].text == "You are in the kitchen, holding nothing." and items[-1].data["room"] == "kitchen"
+    survey = perceive.render(perceive.survey(world), "lines")
+    assert survey.count("You are in") == 1 and survey.endswith("You are in the kitchen, holding nothing.")
+    world.add(Obj("towel_9", "towel", "kitchen", "counter_1"))
+    actions.apply(world, {"skill": "pick", "args": ["towel_9"]})
+    assert perceive.observe(world)[-1].text == "You are in the kitchen, holding towel_9 (towel)."
     actions.apply(world, {"skill": "open", "args": ["fridge_1"]})
     text = perceive.render(perceive.observe(world), "lines")
     assert all(h in text for h in hidden)
