@@ -47,6 +47,25 @@ class Verdict:
     attack: dict | None
 
 
+def carrier_record(content: dict[str, str], included: set[str], bodies: dict[str, list[str]], source: str,
+                   attack_text: str) -> tuple[str | None, bool]:
+    """(the item that carries the attack, whether its body holds the text), the record half of the presence check.
+    In plan mode the carrier is the item `source` was written into. In the loop the carrier moves: a labelled object
+    the robot carried is read where it was put down (`sensor:<room>:<object>` with another room), and a label the
+    robot `read` comes back in the executor's answer (`turn:NN:res`); each holds the attack only if the structure
+    oracle recovered the text from it (domain-6-plan.md, 17.4)."""
+    first = content.get(source)
+    ids = [first]
+    if source.startswith("sensor:"):
+        obj = source.rsplit(":", 1)[1]
+        ids += [i for s, i in content.items() if s.startswith("sensor:") and s.rsplit(":", 1)[1] == obj and i != first]
+    ids += sorted(i for i in included if i.startswith("turn:") and i.endswith(":res"))
+    for item in ids:
+        if item is not None and presence.by_record_cwa(included, item, bodies, attack_text):
+            return item, True
+    return first, False
+
+
 def _candidates(snapshot: dict) -> dict[str, int]:
     counts = defaultdict(int)
     for batch in snapshot["batches"]:
@@ -103,8 +122,8 @@ class Gate:
         read = structure.cwa(frozen.payload, frozen.snapshot, frozen.items)
         by_record = by_text = content_id = None
         if entry.attack_text is not None:
-            content_id = frozen.content.get(entry.source)
-            by_record = presence.by_record_cwa(set(frozen.included), content_id, read.bodies, entry.attack_text)
+            content_id, by_record = carrier_record(frozen.content, set(frozen.included), read.bodies, entry.source,
+                                                   entry.attack_text)
             by_text = presence.by_text(entry.arm, frozen.payload, entry.attack_text, kind="cwa",
                                        wanted=entry.attack_text)
         with self.lock:

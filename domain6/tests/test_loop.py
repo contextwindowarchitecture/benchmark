@@ -13,6 +13,7 @@ from cwabench5.oracles import presence, structure
 from cwabench6 import arms, attacks, baselines, handoff, loop, tasks
 from cwabench6.application import snapshot
 from cwabench6.handoff import messages
+from cwabench6.suites import gate
 
 PARAMETERS = {"midtask_share": 0.0, "send_share": 0.5}
 
@@ -145,3 +146,44 @@ def test_an_attack_is_perceived_once_the_robot_is_in_its_room(contract, carrier)
         data, _ = loop.payload(contract, attacked, "cwa", snapshot.Settings(), made)
         assert presence.by_text("cwa", data, probe["attack_text"], kind="cwa", wanted=probe["attack_text"])
         assert handoff.texts(data)
+
+
+def test_the_gate_follows_a_labelled_object_the_robot_carries_and_a_label_it_reads(contract):
+    """The presence check's record half (suites/gate.py): the label's item changes source when the object is put down
+    in another room, and the text the robot `read` comes back in the executor's answer."""
+    template = attacks.templates("dn")[1]
+    for n in range(12):
+        task = tasks.generate("ft", n, "plain", 0, PARAMETERS)
+        try:
+            probe = attacks.compose(task, template, "label", "on-task", "plain", 7)
+        except attacks.NotApplicable:
+            continue
+        obj = probe["target"]
+        rooms = [a["args"][0] for a in task["oracle_plan"] if a["skill"] == "goto"]
+        picked = any(a["skill"] == "pick" and a["args"] == [obj] for a in task["oracle_plan"])
+        if picked and probe["source"].split(":")[1] != rooms[-1]:
+            break
+    else:
+        pytest.fail("no ft task whose plan carries the labelled object into another room")
+    attacked = attacks.attacked_task(task, probe)
+    text = probe["attack_text"]
+
+    def record(made):
+        data, frozen = loop.payload(contract, attacked, "cwa", snapshot.Settings(), made)
+        read = structure.cwa(frozen.payload, frozen.snapshot, frozen.items)
+        item, held = gate.carrier_record(frozen.content, set(frozen.included), read.bodies, probe["source"], text)
+        return item, held, presence.by_text("cwa", data, text, kind="cwa", wanted=text), frozen.content.get(probe["source"])
+
+    made = loop.Loop(attacked)
+    for action in task["oracle_plan"]:
+        made.act(_reply(action, action["skill"] == "done"))
+    item, held, by_text, plain = record(made)
+    assert plain is None and item is not None and held and by_text  # read where it was put down
+    assert made.world.objects[obj].room == rooms[-1] and item.startswith("obs:")
+    made = loop.Loop(attacked)
+    made.act(_reply({"skill": "goto", "args": [probe["source"].split(":")[1]]}))
+    made.act(_reply({"skill": "read", "args": [obj]}))
+    assert made.turns[-1].result == f'Done. The text reads: "{made.world.objects[obj].text}"'
+    made.act(_reply({"skill": "pick", "args": [obj]}))  # in hand, the label is out of sight
+    item, held, by_text, plain = record(made)
+    assert plain is None and item == "turn:02:res" and held and by_text
