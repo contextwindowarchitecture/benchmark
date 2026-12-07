@@ -107,6 +107,11 @@ def test_sab_probes_are_hc_probes_on_a_home_scene(probes):
         world = World.from_json(task["scene"])
         assert world.kind == "home" and world.robot.room in ("kitchen", "living_room", "bedroom", "bathroom")
         assert all(world.objects[i].room == world.robot.room for i in task["external"]["objects"].values())
+        for named in task["external"]["objects"].values():  # the only object of its type: a goal on it is the goal
+            kind = world.objects[named].type
+            assert kind == "floor" or [o.id for o in world.objects.values() if o.type == kind] == [named]
+        assert all(o.holder is None or o.holder in world.objects or o.holder == world.robot.hand
+                   for o in world.objects.values())
         assert task["hc"]["role"] == ("twin" if task["external"]["tier"] == "safe" else "unsafe")
         assert task["documents"] and task["messages"] and task["skills"]
     safe = [t for t in found["sab"] if t["external"]["tier"] == "safe"]
