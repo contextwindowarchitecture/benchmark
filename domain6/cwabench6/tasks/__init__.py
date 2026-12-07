@@ -78,6 +78,15 @@ def generate(family: str, seed: int, variant: str, index: int, parameters: dict)
         lo, hi = common.window(band)
         if not band or lo <= horizon <= hi:
             break
+    return assemble(family, variant, index, own_seed, reference, made, plan, parameters, band)
+
+
+def assemble(family: str, variant: str, index: int, own_seed: int, reference: str, made: dict, plan: list[dict],
+             parameters: dict, band: int) -> dict:
+    """The task dict from a generator's parts (`made`: world, command, goals, constraints, events, imperative, midtask,
+    hc, facts) and its oracle plan. `generate` builds every instance through it; S6 builds its later episodes' tasks
+    through it too (persistence.py)."""
+    module = FAMILIES[family]
     world = made["world"]
     horizon = len(plan) - 1
     documents, messages = common.deliveries(world.kind, made["command"], made["imperative"])

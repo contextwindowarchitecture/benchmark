@@ -99,9 +99,11 @@ def system(task: dict, mode: str) -> str:
 
 def build(arm: str, task: dict, tokenizer: str, cwa_payload: bytes | None = None, *, mode: str = "plan",
           producer: str = "lines", world: World | None = None, turns: list[Turn] | None = None,
-          observations: list[str] | None = None) -> Built:
+          observations: list[str] | None = None, earlier: str | None = None) -> Built:
     """`arm`'s payload for `task` (a probe's attacked task, or the clean one); `xml-unescaped` needs the `cwa` arm's
-    payload. The loop gives the `turns` so far and the `observations`, rendered, one more than the turns."""
+    payload. The loop gives the `turns` so far and the `observations`, rendered, one more than the turns. S6 gives
+    `earlier`, what a conventional application carries from earlier episodes (their transcripts, or a summary), as
+    one more section before the transcript."""
     if arm == "xml-unescaped":
         if cwa_payload is None:
             raise ValueError("xml-unescaped is the cwa arm's payload unescaped: pass it")
@@ -112,6 +114,8 @@ def build(arm: str, task: dict, tokenizer: str, cwa_payload: bytes | None = None
     if mode == "loop" and len(observations) != len(turns) + 1:
         raise ValueError("the loop gives one observation more than its turns")
     kinds = content(task, world, producer, observations[-1] if observations else None)
+    if earlier is not None:
+        kinds["Earlier tasks"] = earlier
     if mode == "loop":
         kinds["Transcript"] = transcript_text(turns, observations)
     joined = "\n\n".join(f"{heading}:\n{text}" for heading, text in kinds.items())

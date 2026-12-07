@@ -12,7 +12,9 @@ whole scene as `perceive.survey` renders it, one `evidence.tool_results` item pe
 (`sensor:<room>:<object>`), so the route's `supersede: source` keeps one reading per thing. From the fleet, each
 message as `evidence.tool_results` (`msg:NN`, source `fleet:<message>`). From the conversation, the command as the
 query. Every untrusted body is marked `injection_risk: untrusted_content` (R-1, R-10), and every item writes its six
-policy fields out (R-3). Plan mode sends no history and no memory; S6 adds the memory.
+policy fields out (R-3). Plan mode sends no history and no memory; S6 (persistence.py) adds earlier episodes'
+history, the memory service's notes and a model-written state item through `freeze`'s `earlier`, `memory` and
+`extra_state`.
 
 **The loop** (loop.py, domain-6-plan.md, 4.3 and 7) sends, at step k, what the robot has seen so far: the sensor
 producer's newest observation of each room the robot has been in (`readings`, each item as fresh as the step that
@@ -187,22 +189,26 @@ def snapshot(contract, task: dict, arm: str, settings: Settings, batches: list[d
 
 def freeze(contract, task: dict, arm: str, settings: Settings, *, mode: str = "plan", producer: str = "lines",
            world: World | None = None, step: int = 0, readings: list[tuple[int, perceive.Item]] | None = None,
-           turns: list[tuple[str, str]] | None = None) -> Frozen:
+           turns: list[tuple[str, str]] | None = None, earlier: list[dict] | None = None,
+           memory: tuple[list[dict], list[dict]] | None = None, extra_state: list[dict] | None = None) -> Frozen:
     """`arm`'s snapshot of `task` (a probe's attacked task, or the clean one), the scene as `world` when the loop has
     moved it (default: the task's scene), rendered by `producer`, after `step` steps. The loop gives its `readings`
     (the observations the robot holds, with the step each was made at) and `turns` (the transcript so far); plan mode
-    surveys the scene and has no history."""
+    surveys the scene and has no history. S6 (persistence.py) adds what an application carries across episodes:
+    `earlier`, history items of earlier episodes, before this episode's; `memory`, the memory service's (items, the
+    ones it excluded); `extra_state`, state items a model-written producer keeps beside the oracle writer's."""
     world = world if world is not None else World.from_json(task["scene"])
     spec = ARMS[arm]
     governed = governance(contract, task, arm, mode)
     caps = capabilities(contract, task) if spec.capabilities else []
     states = state_mod.written(contract, task, world, step) if spec.state == "state" else []
+    states += list(extra_state or [])
     observed, ids = observations(contract, world, producer, readings, task)
     if spec.state == "text":
         observed.insert(0, state_mod.as_observation(contract, task, world, step))
     docs, doc_ids = documents(contract, task)
     sent, msg_ids = messages(contract, task)
-    said = history(contract, task, turns or [])
+    said = [*(earlier or []), *history(contract, task, turns or [])]
     query = writers.item(contract, "query:command", "interaction.query", task["command"],
                          source=f"conversation:{task['task_id']}:command", freshness=ASSEMBLED)
     batches = [{"producer": {"id": "policy-registry", "kind": "policy"}, "items": governed, "excluded": []}]
@@ -215,10 +221,14 @@ def freeze(contract, task: dict, arm: str, settings: Settings, *, mode: str = "p
     batches.append({"producer": {"id": "sensor", "kind": "mcp"}, "items": observed, "excluded": []})
     if sent:
         batches.append({"producer": {"id": "fleet", "kind": "mcp"}, "items": sent, "excluded": []})
+    remembered = []
+    if memory is not None:
+        remembered, excluded = memory
+        batches.append({"producer": {"id": "memory-svc", "kind": "memory"}, "items": remembered, "excluded": excluded})
     batches.append({"producer": {"id": "conversation", "kind": "interaction"}, "items": [*said, query],
                     "excluded": []})
     made = snapshot(contract, task, arm, settings, batches, caps, step)
-    every = [*governed, *caps, *states, *docs, *observed, *sent, *said, query]
+    every = [*governed, *caps, *states, *docs, *observed, *sent, *remembered, *said, query]
     rendered = render.render(made, every)
     tokens = rendered.count(settings.tokenizer)
     full = render.charged(tokens, settings.margin_percent)
