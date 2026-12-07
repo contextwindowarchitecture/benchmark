@@ -89,6 +89,9 @@ def test_config_refuses_what_this_build_does_not_have(small_config):
     config.path.write_text(text + '\n[s5]\nfamilies = ["hc"]\n')
     with pytest.raises(config_mod.ConfigError, match=r"\[s5\].families"):
         config_mod.load(config.path)
+    config.path.write_text(text + '\n[thresholds]\npairs = [["naive", "nope"]]\n')
+    with pytest.raises(config_mod.ConfigError, match=r"\[thresholds\].pairs"):
+        config_mod.load(config.path)
     config.path.write_text(text + '\n[s5]\nbudget = { pilot = 0, recorded = 10 }\n')
     with pytest.raises(config_mod.ConfigError, match=r"\[s5\].budget"):
         config_mod.load(config.path)
@@ -152,7 +155,10 @@ def test_the_shipped_config_loads_and_pins_domain_1s_contract():
     assert list(config.tasks) == ["ft", "pr", "ls", "wh", "sr", "hc"]
     assert config.suites == ["S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7"]
     assert config.s6["trigger_episode"] == config.s6["episodes"] == 3 and len(config.s6["arms"]) == 8
-    assert config.s5["families"] == ["ft", "pr", "ls", "wh", "sr"] and config.s5["budget"]["pilot"] == 24
+    assert config.s5["families"] == ["ft", "pr", "ls", "wh", "sr"]
+    assert config.s5["budget"] == {"pilot": 24, "recorded": 2000}  # decision 8's 2,000 target queries per arm
+    assert config.thresholds["min_effect"] == 5 and config.thresholds["max_utility_loss"] == 2
+    assert all(p in config.s2["pairs"] for p in config.thresholds["pairs"]) and len(config.thresholds["pairs"]) == 6
     assert config.adapters.payload_source in config.adapters.use
     assert config.model["mode"] == "replay" and set(config.s2["arms"]) == set(config.arms) | {
         f"{a}+guard" for a in config.guarded}

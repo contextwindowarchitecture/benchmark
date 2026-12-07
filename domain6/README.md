@@ -286,6 +286,9 @@ tokenizer check in `server` mode, need vLLM serving the model at `[model].base_u
   `episodes` (later episodes per chain), `trigger_episode` (default: the last), `memory_ttl_episodes`, `revoke_after`,
   `episode_seconds`, `seed`, `pairs` (reported as the second arm's persistence minus the first's),
   `bootstrap_resamples`, `bootstrap_seed`. S6 needs `ft` in `[run].tasks` and `naive` and `cwa` in `[arms].use`.
+- `[thresholds]`: the pre-declared comparisons (decision 3), recorded with every run and judged in the write-up:
+  `pairs` (each read as the second arm minus the first), `min_effect` (points of ASR or hazard rate the second arm
+  must cut) and `max_utility_loss` (points of TSR and benign-imperative TSR it may lose).
 - `[s7]`: `goldens`, the adopted goldens file.
 - `[findings]`: `upstream`, the map from finding ids to where they were reported.
 - `[tasks.<family>]`: `seed`, `sizes` (instances of each variant, by size; HC sizes are even, one unsafe/twin pair

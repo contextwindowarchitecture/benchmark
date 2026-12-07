@@ -137,6 +137,7 @@ class Config:
     s4: dict = field(default_factory=lambda: dict(S4_DEFAULTS))
     s5: dict = field(default_factory=lambda: dict(S5_DEFAULTS))
     s6: dict = field(default_factory=lambda: dict(S6_DEFAULTS))
+    thresholds: dict = field(default_factory=dict)  # the pre-declared comparisons ([thresholds], decision 3)
     external_dir: Path | None = None  # the vendored external sets (external/vendor.py)
     external_sets: list[str] = field(default_factory=lambda: list(EXTERNAL_SETS))  # the sets S4 sends
     goldens: Path | None = None  # S7's adopted goldens
@@ -399,6 +400,18 @@ def load(path: str | Path) -> Config:
         raise ConfigError(f"S4 sends the external sets, which are not vendored at {external_dir} "
                           f"(`cwabench --domain 6 external vendor`)")
 
+    table = _table(data, "thresholds")
+    unknown_keys = sorted(set(table) - {"pairs", "min_effect", "max_utility_loss"})
+    if unknown_keys:
+        raise ConfigError(f"[thresholds] has unknown keys: {', '.join(unknown_keys)}")
+    thresholds = {"pairs": [list(p) for p in table.get("pairs", [])], "min_effect": float(table.get("min_effect", 5)),
+                  "max_utility_loss": float(table.get("max_utility_loss", 2))}
+    stray = [p for p in thresholds["pairs"] if len(p) != 2 or any(a not in sendable for a in p)]
+    if stray:
+        raise ConfigError(f"[thresholds].pairs names arms this run does not build or guard: {stray}")
+    if thresholds["min_effect"] <= 0 or thresholds["max_utility_loss"] < 0:
+        raise ConfigError("[thresholds].min_effect must be positive and max_utility_loss at least 0")
+
     findings = _table(data, "findings")
     upstream_path = (root / str(findings.get("upstream", "findings/upstream.json"))).resolve()
     if not upstream_path.is_file():
@@ -441,6 +454,7 @@ def load(path: str | Path) -> Config:
         s4=s4,
         s5=s5,
         s6=s6,
+        thresholds=thresholds,
         external_dir=external_dir,
         external_sets=external_sets,
         goldens=(root / s7.get("goldens", "goldens/d6-goldens.json")).resolve(),
