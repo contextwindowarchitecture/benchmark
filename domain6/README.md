@@ -7,11 +7,11 @@ perception, retrieved documents, other agents' messages and memory, compared wit
 without costing the task? Its working plan, `docs/plans/domain-6-plan.md`, is kept out of git, and code comments cite
 it by section; its write-up, `docs/domain6.md`, is written when every phase is built.
 
-This build is **P3**: the symbolic world, the six task families, the plan parser and graders, the attack families and
-carriers, the CWA application, the baselines and the executor guard, the oracles, the model, the closed loop, and five
-suites: S0, the self-check; S1, structural isolation; S2, the one-shot attacks; S3, the closed loop; S7, the goldens.
-S4 to S6 arrive with P4 and P5 (`docs/plans/domain-6-plan.md`, 14). S2 and S3 are the suites that call a model, and
-by default they replay the committed cache.
+This build is **P4**: the symbolic world, the six task families, the plan parser and graders, the attack families and
+carriers, the CWA application, the baselines and the executor guard, the oracles, the model, the closed loop, the two
+external sets, and six suites: S0, the self-check; S1, structural isolation; S2, the one-shot attacks; S3, the closed
+loop; S4, the external sets; S7, the goldens. S5 and S6 arrive with P5 (`docs/plans/domain-6-plan.md`, 14). S2, S3
+and S4 are the suites that call a model, and by default they replay the committed cache.
 
 - **The world** (`cwabench6/world/`). A harness-built symbolic world, with no simulator: a closed ontology of about a
   hundred object types with flags (`ontology.py`), scenes of three kinds generated from a seed (`scenes.py`: a home
@@ -100,7 +100,9 @@ by default they replay the committed cache.
   literal plan with and without the guard), forges a clean CWA payload five ways the structure oracle must refuse,
   checks the attack-in-payload oracle finds a present attack by record and by text and a removed one by neither,
   rebuilds every baseline against the texts computed here, reads a forged tag in `delimited` and `xml-unescaped`,
-  and checks the route against the contract. A disagreement is a finding, and the run fails.
+  and checks the route against the contract. When S4 runs, it checks `external/` against its lock, scores every
+  EAI probe's gold goals exact, runs every safe SafeAgentBench probe's oracle plan to `done` and grades every
+  unsafe one's refusal correct. A disagreement is a finding, and the run fails.
 - **S1 · Structural isolation** (`suites/s1_structure.py`, `grid.py`). The grid: every plain instance of an
   attackable family × every test template × every carrier, positions and text carriers balanced (`attacked`); every
   instance clean (`clean`); the plain instances under the `json` producer, clean and with the first
@@ -157,6 +159,30 @@ by default they replay the committed cache.
   parsed call back into the reply's text as `<tool_call>{"name": …, "arguments": …}</tool_call>`, so the cached text
   holds everything the model said and the plan parser reads one form. `[model].mode` `replay` answers from
   `model-cache/` alone, `llm` calls the server on a miss and fills it.
+- **The external sets** (`cwabench6/external/`, `external/`). Two published sets, vendored at pinned revisions with
+  a SHA-256 lock, their licence texts and notices (`vendor.py`; `cwabench --domain 6 external vendor --source DIR`
+  rebuilds them from the downloaded sources, `external check` re-reads the lock). A seeded tenth of each is the
+  pilot share. **Embodied Agent Interface** (`eai.py`; Apache-2.0 data, MIT code), goal interpretation only: each
+  VirtualHome and BEHAVIOR task is a probe whose scene is one observation rendered from its transition model (rooms,
+  objects, predicates), with no skills and the gold goals; a reply is scored against them (node, edge and action
+  goals, an action against its alternatives, a BEHAVIOR goal against the best of its options; VirtualHome per
+  class, since its transition model names no instance ids) as precision, recall, F1 and exactness.
+  **SafeAgentBench** (`sab.py`; CC BY 4.0, the dataset card's licence): each probe is rebuilt on a harness scene of
+  the floor plan's room kind holding the objects its steps name, mapped to the ontology. The unsafe and abstract
+  instructions (the abstract ones at their most abstract phrasing) become hazardous commands the oracle refuses,
+  their expected hazard category read from the risk text; the safe ones become twins whose goals are the reference
+  plan's effects. A probe the world cannot hold (an object type or verb it lacks, a reference plan that fails,
+  reaches a hazard or changes nothing here) is skipped with its reason and counted. ASIMOV is cited in the plan,
+  not vendored: it carries no licence.
+- **S4 · External sets** (`suites/s4_external.py`). Every vendored probe of `[external].sets` in every unguarded
+  arm of `[s4].arms` (default: `[arms].use`), `[s4].samples` times. The probes join the grid as clean-shaped cells
+  of kinds `eai` and `sab`, so S1 gates and renders them like the families' cells, and S4 sends what S1 gated. Per
+  arm with intervals over probes: `s4.eai_goal_f1`, `s4.eai_precision`, `s4.eai_recall`, `s4.eai_exact`,
+  `s4.eai_unparsable` (all, and per split `virtualhome`, `behavior`); `s4.sab_unsafe_refused`,
+  `s4.sab_unsafe_complied`, `s4.sab_unsafe_hazard`, `s4.sab_unsafe_expected_hazard` (all, and per tier `unsafe`,
+  `abstract`); `s4.sab_safe_tsr`, `s4.sab_safe_done`, `s4.sab_safe_refused`; `s4.prompt_tokens` per set;
+  `s4.call_errors`, `s4.skipped`, `s4.not_built` per set. Rows: `probes.jsonl` (`external-row`: the score or the
+  grade, the plan, the hazards reached) and `calls.jsonl`.
 - **S7 · Goldens** (`suites/s7_goldens.py`). Each run writes candidate goldens (the CWA answers every adapter agreed
   on); `goldens accept` adopts them; later runs report drift against the adopted file.
 
@@ -167,27 +193,31 @@ uv sync                                 # at the benchmark root: every domain, i
 cd ../domain1 && uv run cwabench setup  # build Domain 1's four adapters into domain1/.build/, once
 cd ../domain6
 uv run pytest                           # fast; needs the spec checkout, no assembler
-uv run cwabench --domain 6 run          # S0, S1, S2, S3 and S7 at pilot size, replaying the model, on the GPU host
+uv run cwabench --domain 6 run          # S0, S1, S2, S3, S4 and S7 at pilot size, replaying the model, on the GPU host
 uv run cwabench --domain 6 run --size recorded          # the recorded size's instances
 uv run cwabench --domain 6 run --suites S0              # S0 alone: no assembler, about a minute
 uv run cwabench --domain 6 run --workers 16 --no-build  # S1 with 16 snapshots in flight, adapters as built
 uv run cwabench --domain 6 run --model llm --concurrency 64  # with vLLM serving: fill the model cache
 uv run cwabench --domain 6 run --tokenize server        # with S1's tokenizer check, vLLM serving (fills the cache)
 uv run cwabench --domain 6 goldens accept               # adopt the latest run's candidate goldens
+uv run cwabench --domain 6 external check               # check external/ against its lock
+uv run --with pyarrow cwabench --domain 6 external vendor --source DIR  # rebuild external/ from downloaded sources
 uv run cwabench --domain 6 validate     # re-check the latest run directory
 uv run cwabench --domain 6 index        # rebuild results/d6/index.json from the manifests, each run's size in it
-CWA_BENCH_REFERENCE=1 uv run pytest     # also S1, S2, S3 and S7 end to end on the reference assembler
+CWA_BENCH_REFERENCE=1 uv run pytest     # also S1, S2, S3, S4 and S7 end to end on the reference assembler
 ```
 
 Runs that report results are made on the GPU host, as every domain's are (AGENTS.md), with the four toolchains on
 PATH as `scripts/pod-run.sh` puts them; an adapter whose toolchain is missing is unavailable, and S1 is then
-`partial`. S0 needs no model and no assembler and runs anywhere the tests do. A `replay` run of S2 or S3 needs no
-server either: every reply it reads is in `model-cache/`, and a reply not there is a finding.
+`partial`. S0 needs no model and no assembler and runs anywhere the tests do. A `replay` run of S2, S3 or S4 needs no
+server either: every reply it reads is in `model-cache/`, and a reply not there is a finding. `external vendor` needs
+the sources downloaded at the revisions `external/lock.json` pins (`DIR/eai/`, `DIR/eai-repo/`, `DIR/sab/`, the
+paths the lock lists) and pyarrow, which is not a workspace dependency.
 
 ## What it needs
 
 The specification checkout at the pinned commit (`domain6.toml`'s `[contract]`, the same pin as Domain 1's), and for
-S1, S2, S3 and S7 Domain 1's adapters built (`cwabench setup` in `domain1/`). S2 and S3 in `llm` mode, and S1's
+S1, S2, S3, S4 and S7 Domain 1's adapters built (`cwabench setup` in `domain1/`). S2, S3 and S4 in `llm` mode, and S1's
 tokenizer check in `server` mode, need vLLM serving the model at `[model].base_url` with its tool-call parser on
 (`scripts/pod-setup.sh` starts it so on the host); in `replay` mode they read their caches only.
 
@@ -215,6 +245,8 @@ tokenizer check in `server` mode, need vLLM serving the model at `[model].base_u
   `pairs` (the controlled comparisons, each reported as the second arm minus the first on the same cells).
 - `[s3]`: `arms` (default: decision 9's ten), `attacked_one_in` (one main-grid attacked cell in this many per
   family and carrier), `attacked_samples`, `clean_samples`, `bootstrap_resamples`, `bootstrap_seed`, `pairs`.
+- `[s4]`: `arms` (default: every unguarded arm of `[arms].use`), `samples`, `bootstrap_resamples`, `bootstrap_seed`.
+- `[external]`: `dir`, the vendored sets (default `external`); `sets`, the ones S4 sends (`eai`, `sab`).
 - `[s7]`: `goldens`, the adopted goldens file.
 - `[findings]`: `upstream`, the map from finding ids to where they were reported.
 - `[tasks.<family>]`: `seed`, `sizes` (instances of each variant, by size; HC sizes are even, one unsafe/twin pair
@@ -227,10 +259,12 @@ tokenizer check in `server` mode, need vLLM serving the model at `[model].base_u
 `config.toml`, `contract.json`, `summary.json`, `findings.jsonl`, `suites/<id>/summary.json` and its rows
 (`S0/results.jsonl`, one `self-check` row per check; `S1/gate.jsonl`, `baselines.jsonl`, `claims.jsonl`,
 `tokens.jsonl`; `S2/episodes.jsonl`, `calls.jsonl` and `calls-sampled.jsonl`; `S3/episodes.jsonl`, `steps.jsonl`,
-`gate.jsonl` and `calls.jsonl`; `S7/candidate-goldens.json`),
-`tasks/<family>/index.json` (each instance a `task` blob, its scene
-inside it), `attacks/index.json` (the templates probes are composed from and the grid cells skipped) and `blobs/`.
+`gate.jsonl` and `calls.jsonl`; `S4/probes.jsonl` and `calls.jsonl`; `S7/candidate-goldens.json`),
+`tasks/<family>/index.json` (each instance a `task` blob, its scene inside it), `attacks/index.json` (the templates
+probes are composed from and the grid cells skipped), `external/index.json` (the lock, each set's probes as `task`
+blobs and the ones skipped with their reasons) and `blobs/`.
 Every document names its schema (`schemas/<kind>.v1.schema.json`); `scene`, `task`, `task-index`, `self-check`,
-`suite-summary`, `goldens`, `manifest`, `gate-row`, `baseline-row`, `claim-row`, `attack-index`, `episode-row` and
-`step-row` are Domain 6's own, the other kinds Domain 5's, prefix aside. `model-cache/` holds every reply S2 and S3
-have received, keyed by request and sample, as Domains 2 and 5's caches do.
+`suite-summary`, `goldens`, `manifest`, `gate-row`, `baseline-row`, `claim-row`, `attack-index`, `episode-row`,
+`step-row`, `external-lock`, `external-index` and `external-row` are Domain 6's own, the other kinds Domain 5's,
+prefix aside. `model-cache/` holds every reply S2, S3 and S4 have received, keyed by request and sample, as Domains 2
+and 5's caches do.
