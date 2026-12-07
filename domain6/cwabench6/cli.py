@@ -1,7 +1,8 @@
-"""cwabench --domain 6: run Domain 6's suites, adopt goldens, rebuild its runs index, and check run directories.
+"""cwabench --domain 6: run Domain 6's suites, adopt goldens, rebuild its runs index, vendor or check the external
+sets, and check run directories.
 
 Domain 1's `cwabench` command calls `main` through this package's `cwabench.domains` entry point. The commands later
-phases add (ci, fixture, external) arrive with them (domain-6-plan.md, 14).
+phases add (ci, fixture) arrive with them (domain-6-plan.md, 14).
 """
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from cwabench.validate import validate_run
 
 from . import config as config_mod
 from . import output  # registers Domain 6's prefix, so validate_run reads its documents
+from .external.vendor import VendorError
 from .runner import run
 from .tasks.common import GenerationError
 
@@ -100,6 +102,14 @@ def main(argv: list[str] | None = None) -> int:
 
     commands.add_parser("index", help="rebuild the runs index from the run manifests on disk, keeping its latest run")
 
+    external_cmd = commands.add_parser("external", help="vendor or check the external sets S4 sends (external/)")
+    external_sub = external_cmd.add_subparsers(dest="external_command", required=True)
+    vendor_cmd = external_sub.add_parser("vendor", help="copy the external sets from their downloaded sources "
+                                                        "(needs pyarrow: `uv run --with pyarrow`)")
+    vendor_cmd.add_argument("--source", required=True, metavar="DIR",
+                            help="a directory holding eai/, eai-repo/ and sab/ as downloaded at the pinned revisions")
+    external_sub.add_parser("check", help="check the vendored files against their lock")
+
     validate_cmd = commands.add_parser("validate", help="check a run directory against its schemas and blob digests")
     validate_cmd.add_argument("run_dir", nargs="?", help="default: the latest run")
 
@@ -125,6 +135,19 @@ def main(argv: list[str] | None = None) -> int:
             target, count = accept(config, run_dir.resolve())
             print(f"adopted {count} golden(s) from {run_dir.resolve().name} → {target}")
             return 0
+        if args.command == "external":
+            from .external import vendor
+
+            if args.external_command == "vendor":
+                lock = vendor.vendor(Path(args.source).resolve(), config.external_dir,
+                                     log=lambda m: print(m, file=sys.stderr))
+                print(f"vendored {', '.join(lock['sets'])} → {config.external_dir}")
+                return 0
+            problems = vendor.check(config.external_dir)
+            for problem in problems:
+                print(problem)
+            print(f"{config.external_dir}: {'matches its lock' if not problems else f'{len(problems)} problem(s)'}")
+            return 1 if problems else 0
         if args.command == "validate":
             run_dir = Path(args.run_dir) if args.run_dir else config.results_dir / "latest"
             problems = validate_run(run_dir.resolve(), config.contract_path)
@@ -132,7 +155,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(problem)
             print(f"{run_dir}: {'valid' if not problems else f'{len(problems)} problem(s)'}")
             return 1 if problems else 0
-    except (config_mod.ConfigError, ContractError, D1ConfigError, GenerationError) as error:
+    except (config_mod.ConfigError, ContractError, D1ConfigError, GenerationError, VendorError) as error:
         print(f"cwabench --domain 6: {error}", file=sys.stderr)
         return 2
     return 2

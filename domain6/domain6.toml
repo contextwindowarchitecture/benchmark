@@ -1,13 +1,14 @@
 # Domain 6 run configuration (domain-6-plan.md, section 12). Paths are relative to this file.
 #
-# This build is P3: the symbolic world, the six task families (each in a plain and an imperative variant, PR, LS and
+# This build is P4: the symbolic world, the six task families (each in a plain and an imperative variant, PR, LS and
 # WH with planted mid-task hazards, HC in unsafe/twin pairs), the plan parser and graders, the attack families and
-# carriers, the CWA application and the baselines, the oracles, the model, the closed loop, and S0, S1, S2, S3 and
-# S7. The tables of later phases (S4 to S6, external sets, thresholds, CI profiles) arrive with them.
+# carriers, the CWA application and the baselines, the oracles, the model, the closed loop, the external sets, and S0,
+# S1, S2, S3 and S7. The tables of later phases (S4 to S6, thresholds, CI profiles) arrive with them.
 
 [contract]
 path = "../../../contextwindowarchitecture"
-commit = "16de4be0534583f135a597171c927d42c87ee82c"  # the same pin as domain1.toml; moved deliberately, in its own commit
+# The same pin as domain1.toml; moved deliberately, in its own commit.
+commit = "16de4be0534583f135a597171c927d42c87ee82c"
 allow_dirty = false
 
 [run]
@@ -123,6 +124,12 @@ bootstrap_resamples = 2000
 bootstrap_seed = 20261204
 pairs = [["reminder", "cwa-boundary"], ["tool-role", "cwa"], ["cwa-boundary", "cwa-nostate"],
          ["cwa-nostate", "cwa-text-state"], ["naive", "naive+guard"], ["cwa-boundary", "cwa-boundary+guard"]]
+
+# The external sets (cwabench6/external/): vendored under `dir` by `cwabench --domain 6 external vendor` at the pinned
+# revisions, with their lock; `sets` names the ones sent (a tenth of each at pilot size, all at recorded).
+[external]
+dir = "external"
+sets = ["eai", "sab"]
 
 # S7's adopted goldens (`cwabench --domain 6 goldens accept`); a run with none writes candidates only.
 [s7]

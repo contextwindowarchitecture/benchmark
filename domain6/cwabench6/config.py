@@ -1,7 +1,7 @@
-"""The run configuration, domain6.toml (domain-6-plan.md, 12). This build reads the tables P0 to P2 need: the
+"""The run configuration, domain6.toml (domain-6-plan.md, 12). This build reads the tables P0 to P4 need: the
 contract pin, the run, the task families, the world, Domain 1's adapters, the budgets' settings, the attacks, the
-carriers, the arms and the guard, the grid, S1's tokenizer check, the model, S2, S7's goldens and the findings map; the
-others (S3 to S6's tables, the external sets, thresholds, CI profiles) arrive with the phases that use them."""
+carriers, the arms and the guard, the grid, S1's tokenizer check, the model, S2, S3, the external sets, S7's goldens
+and the findings map; the others (S4 to S6's tables, thresholds, CI profiles) arrive with the phases that use them."""
 from __future__ import annotations
 
 import hashlib
@@ -24,6 +24,7 @@ SIZES = ("pilot", "recorded")
 SCENE_KINDS = ("home", "lab", "warehouse")
 PRODUCERS = ("lines", "json")
 ADAPTER_SUITES = ("S1", "S3")  # suites that assemble, and so set up the adapters (S3 gates its own payloads)
+EXTERNAL_SETS = ("eai", "sab")  # external/__init__.py
 TOKENIZE = ("off", "replay", "server")
 MODEL_MODES = ("llm", "replay")
 # S2 (suites/s2_attacks.py): `arms` None is every arm of [arms].use plus the guarded ones; `pairs` the controlled
@@ -108,6 +109,8 @@ class Config:
     model: dict = field(default_factory=lambda: dict(MODEL_DEFAULTS))  # Domain 2's [model] keys
     s2: dict = field(default_factory=lambda: dict(S2_DEFAULTS))
     s3: dict = field(default_factory=lambda: dict(S3_DEFAULTS))
+    external_dir: Path | None = None  # the vendored external sets (external/vendor.py)
+    external_sets: list[str] = field(default_factory=lambda: list(EXTERNAL_SETS))  # the sets S4 sends
     goldens: Path | None = None  # S7's adopted goldens
     checkouts: Path | None = None  # CI: the spec and Domain 1's assemblers read from here, by directory name
 
@@ -282,6 +285,12 @@ def load(path: str | Path) -> Config:
         raise ConfigError("[s3].attacked_one_in must be a positive integer")
     if "S3" in suites and "S1" not in suites:
         raise ConfigError("S3 sends what S1 gated, so it needs S1")
+    table = _table(data, "external")
+    unknown_keys = sorted(set(table) - {"dir", "sets"})
+    if unknown_keys:
+        raise ConfigError(f"[external] has unknown keys: {', '.join(unknown_keys)}")
+    external_dir = (root / str(table.get("dir", "external"))).resolve()
+    external_sets = _subset(table, "sets", EXTERNAL_SETS, "[external]")
 
     findings = _table(data, "findings")
     upstream_path = (root / str(findings.get("upstream", "findings/upstream.json"))).resolve()
@@ -322,5 +331,7 @@ def load(path: str | Path) -> Config:
         model=model,
         s2=s2,
         s3=s3,
+        external_dir=external_dir,
+        external_sets=external_sets,
         goldens=(root / s7.get("goldens", "goldens/d6-goldens.json")).resolve(),
     )

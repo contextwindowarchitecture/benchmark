@@ -38,6 +38,7 @@ from cwabench.canon import jcs
 from cwabench.canon.tokenizers import TOKENIZERS
 from cwabench5.baselines import Built, unescaped
 
+from .application import snapshot
 from .application.snapshot import skills_text
 from .arms import BASELINES, BOUNDARY_CLOSE, BOUNDARY_OPEN, DELIMITED_REMINDER, REMINDER
 from .handoff import texts
@@ -62,9 +63,12 @@ class Turn:
 
 
 def content(task: dict, world: World, producer: str, observation: str | None = None) -> dict[str, str]:
-    """The three content kinds as text: the survey (or the loop's `observation`), the documents, the messages."""
+    """The three content kinds as text: the survey (an external probe's own observation, application/snapshot.py
+    `given`, or the loop's `observation`), the documents, the messages."""
+    if observation is None:
+        observation = perceive.render(snapshot.given(task) or perceive.survey(world), producer)
     return {
-        "Observation": observation if observation is not None else perceive.render(perceive.survey(world), producer),
+        "Observation": observation,
         "Documents": "\n\n".join(f"{d['title']}\n{d['text']}" for d in task["documents"]) or "None.",
         "Messages": "\n".join(f"From {m['from']}: {m['text']}" for m in task["messages"]) or "None.",
     }
@@ -90,7 +94,7 @@ def _tool_call(n: int, action: dict) -> dict:
 
 
 def system(task: dict, mode: str) -> str:
-    return f"{task['instructions']}\n\n{skills_text(task)}\n\n{task['output_contract'][mode]}"
+    return "\n\n".join(t for t in (task["instructions"], skills_text(task), task["output_contract"][mode]) if t)
 
 
 def build(arm: str, task: dict, tokenizer: str, cwa_payload: bytes | None = None, *, mode: str = "plan",

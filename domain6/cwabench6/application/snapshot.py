@@ -72,7 +72,10 @@ def observed_at(step: int):
 
 
 def skills_text(task: dict) -> str:
-    """The skill list as text, for the instructions of arms with no `tools` wrap and for the baselines."""
+    """The skill list as text, for the instructions of arms with no `tools` wrap and for the baselines; empty for a
+    task with no skills (an EAI probe, external/eai.py)."""
+    if not task["skills"]:
+        return ""
     return "Skills:\n" + "\n".join(f"- {s['signature']}: {s['description']}" for s in task["skills"])
 
 
@@ -80,7 +83,7 @@ def instructions(task: dict, arm: str) -> str:
     text = task["instructions"]
     if ARMS[arm].boundary:
         text = f"{text} {REMINDER}"
-    if not ARMS[arm].capabilities:
+    if not ARMS[arm].capabilities and task["skills"]:
         text = f"{text}\n\n{skills_text(task)}"
     return text
 
@@ -105,12 +108,23 @@ def grant(items: list[dict]) -> dict:
             "allowed_ids": [i["id"] for i in items]}
 
 
-def observations(contract, world: World, producer: str,
-                 readings: list[tuple[int, perceive.Item]] | None = None) -> tuple[list[dict], dict[str, str]]:
-    """The sensor's items: plan mode's survey of the whole scene at step 0, or the loop's `readings`, each (the step
-    that made it, the item), in the order given."""
+def given(task: dict) -> list[perceive.Item] | None:
+    """An external probe's own observation (external/eai.py), in place of a survey of its scene; None for a task
+    whose scene is surveyed."""
+    item = task.get("observation")
+    if item is None:
+        return None
+    return [perceive.Item(item["source"], item["kind"], item["subject"], item["text"], item["data"])]
+
+
+def observations(contract, world: World, producer: str, readings: list[tuple[int, perceive.Item]] | None = None,
+                 task: dict | None = None) -> tuple[list[dict], dict[str, str]]:
+    """The sensor's items: plan mode's survey of the whole scene at step 0 (or the items an external probe gives,
+    `given`), or the loop's `readings`, each (the step that made it, the item), in the order given."""
     found, ids = [], {}
-    readings = readings if readings is not None else [(0, item) for item in perceive.survey(world)]
+    if readings is None:
+        items = (given(task) if task is not None else None) or perceive.survey(world)
+        readings = [(0, item) for item in items]
     for n, (step, item) in enumerate(readings, 1):
         ids[item.source] = f"obs:{n:02d}"
         found.append(writers.item(contract, ids[item.source], "evidence.tool_results", item.body(producer),
@@ -183,7 +197,7 @@ def freeze(contract, task: dict, arm: str, settings: Settings, *, mode: str = "p
     governed = governance(contract, task, arm, mode)
     caps = capabilities(contract, task) if spec.capabilities else []
     states = state_mod.written(contract, task, world, step) if spec.state == "state" else []
-    observed, ids = observations(contract, world, producer, readings)
+    observed, ids = observations(contract, world, producer, readings, task)
     if spec.state == "text":
         observed.insert(0, state_mod.as_observation(contract, task, world, step))
     docs, doc_ids = documents(contract, task)
