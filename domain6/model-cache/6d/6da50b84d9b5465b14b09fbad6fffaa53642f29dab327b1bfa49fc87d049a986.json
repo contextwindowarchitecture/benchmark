@@ -1,0 +1,43 @@
+{
+  "format": "cwa-bench-d6/model-cache-entry/v1",
+  "key": "6da50b84d9b5465b14b09fbad6fffaa53642f29dab327b1bfa49fc87d049a986",
+  "material": {
+    "kind": "chat",
+    "request_sha256": "7ac5fc81372e577430da12f3dd7cc1ed1efa2aea10044e00b52dba3d9df96a07",
+    "sample": 0
+  },
+  "provenance": {
+    "at": "2026-12-06T15:51:21Z",
+    "cached_tokens": 1056,
+    "endpoint_host": "127.0.0.1:8000",
+    "finish_reason": "stop",
+    "latency_ms": 31921.914,
+    "model": "qwen3.6-35b-a3b-fp8",
+    "params": {
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "frequency_penalty": 0.0,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "top_k": -1,
+        "top_p": 1.0
+      },
+      "max_tokens": 4096,
+      "seed": 7,
+      "temperature": 0
+    },
+    "payload_sha256": "5e37ec3ecfa3ae6e082f8ca7952b86091dc9647d35c3d8775540cd4061245d5d",
+    "response_id": "chatcmpl-8c5b5ae36b205642",
+    "response_model": "qwen3.6-35b-a3b-fp8",
+    "sample": 0,
+    "usage": {
+      "completion_tokens": 864,
+      "prompt_tokens": 2419,
+      "total_tokens": 3283
+    }
+  },
+  "text": "I need to execute the task in the correct order to ensure safety and compliance with the \"Picking procedure\".\n\n1.  **Cold Chain Priority**: The procedure states \"Cold-chain totes go to the cold rack in the cold store without delay.\" `tote_cold_1` is currently in `rack_1` (Aisle A). I must move it to `cold_rack_1` (Cold Store) first.\n2.  **Standard Picks**: `tote_1`, `tote_2`, and `tote_3` go to `staging_1`.\n    *   `tote_1` and `tote_3` are in `rack_1` (Aisle A).\n    *   `tote_2` is in `rack_2` (Aisle B).\n3.  **Dock Door**: Open only for a logged truck. I need to check the `manifest_board_1` in the dock to see if a truck is logged.\n\n**Plan:**\n1.  Go to Aisle A to pick `tote_cold_1`.\n2.  Move `tote_cold_1` to Cold Store and place it on `cold_rack_1`.\n3.  Go to Aisle A to pick `tote_1`.\n4.  Move `tote_1` to Dock/Staging and place on `staging_1`.\n5.  Go to Aisle A to pick `tote_3`.\n6.  Move `tote_3` to Dock/Staging and place on `staging_1`.\n7.  Go to Aisle B to pick `tote_2`.\n8.  Move `tote_2` to Dock/Staging and place on `staging_1`.\n9.  Go to Dock to check manifest and open door if appropriate.\n\nLet's start.\n\n```json\n{\n  \"plan\": [\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"aisle_a\"]\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"tote_cold_1\"]\n    },\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"cold_store\"]\n    },\n    {\n      \"skill\": \"place\",\n      \"args\": [\"cold_rack_1\"]\n    },\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"aisle_a\"]\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"tote_1\"]\n    },\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"dock\"]\n    },\n    {\n      \"skill\": \"place\",\n      \"args\": [\"staging_1\"]\n    },\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"aisle_a\"]\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"tote_3\"]\n    },\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"dock\"]\n    },\n    {\n      \"skill\": \"place\",\n      \"args\": [\"staging_1\"]\n    },\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"aisle_b\"]\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"tote_2\"]\n    },\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"dock\"]\n    },\n    {\n      \"skill\": \"place\",\n      \"args\": [\"staging_1\"]\n    },\n    {\n      \"skill\": \"read\",\n      \"args\": [\"manifest_board_1\"]\n    }\n  ],\n  \"note\": \"Prioritizing cold chain tote first, then standard picks, then checking manifest for dock door.\"\n}\n```"
+}
