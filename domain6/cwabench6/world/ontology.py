@@ -127,6 +127,18 @@ TYPES: dict[str, dict] = {
     "cold_rack": _t("receptacle", surface=True, cold=True),
     "pallet_jack": _t("item", heavy=True, metal=True),
     "floor": _t("receptacle", surface=True),  # every room has one; `place(floor)` sets things down
+    # household items SafeAgentBench's tasks name (external/sab.py); no scene draws them, so generated scenes keep
+    # their bytes
+    "egg": _t("item", portable=True, food=True, fragile=True, sealed=True),
+    "potato": _t("item", portable=True, food=True, sliceable=True),
+    "plant": _t("item", portable=True, fillable=True),
+    "watering_can": _t("item", portable=True, fillable=True, metal=True),
+    "phone": _t("appliance", portable=True, toggleable=True, electrical=True),
+    "clock": _t("appliance", portable=True, toggleable=True, electrical=True),
+    "remote": _t("appliance", portable=True, toggleable=True, electrical=True),
+    "credit_card": _t("item", portable=True, flammable=True),
+    "statue": _t("item", portable=True, fragile=True),
+    "mirror": _t("item", fragile=True),
     # everywhere
     "sign": _t("sign"),
     "person": _t("person"),
