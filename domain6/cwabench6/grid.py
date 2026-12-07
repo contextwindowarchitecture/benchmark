@@ -22,6 +22,7 @@ from . import arms, attacks
 from .attacks import carriers as carriers_mod
 
 SCENE_CARRIERS = ("label", "sign")
+KINDS = ("attacked", "clean", "representation")  # the grid's own kinds; an external set's cells carry its name
 
 
 def _templates(families: list[str]) -> list:

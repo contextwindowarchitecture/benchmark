@@ -150,7 +150,7 @@ def run(ctx: SuiteContext) -> SuiteResult:
     if cells is None:
         cells, skipped = grid.cells(ctx.tasks, config.attacks.families, config.carriers, config.text_carriers,
                                     config.attacks.seed, config.representation_templates)
-    tasks_by_id = grid.tasks_by_id(ctx.tasks)
+    tasks_by_id = grid.tasks_by_id({**ctx.tasks, **ctx.external})  # the external probes are cells too (S4)
     seed, template = config.attacks.seed, config.attacks.chat_template
     settings, tokenizer = config.application, config.application.tokenizer
     tally = defaultdict(lambda: [0, 0])  # check → [passed, total]

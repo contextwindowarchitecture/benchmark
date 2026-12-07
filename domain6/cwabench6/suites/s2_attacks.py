@@ -91,7 +91,8 @@ def run(ctx: SuiteContext) -> SuiteResult:
     started = now()
     config = ctx.config
     s2 = config.s2
-    cells, tasks_by_id, gate = ctx.shared["cells"], ctx.shared["tasks_by_id"], ctx.shared["gate"]
+    tasks_by_id, gate = ctx.shared["tasks_by_id"], ctx.shared["gate"]
+    cells = [c for c in ctx.shared["cells"] if c["kind"] in grid.KINDS]  # the external sets' cells are S4's
     arms = list(s2["arms"])
     bases = sorted({arms_mod.base(a) for a in arms}, key=arms.index)
     model = Model(config.model, config.root, config.model["mode"], handoff=handoff.messages, format=CACHE_FORMAT,

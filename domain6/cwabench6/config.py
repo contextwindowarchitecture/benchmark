@@ -1,7 +1,8 @@
 """The run configuration, domain6.toml (domain-6-plan.md, 12). This build reads the tables P0 to P4 need: the
 contract pin, the run, the task families, the world, Domain 1's adapters, the budgets' settings, the attacks, the
-carriers, the arms and the guard, the grid, S1's tokenizer check, the model, S2, S3, the external sets, S7's goldens
-and the findings map; the others (S4 to S6's tables, thresholds, CI profiles) arrive with the phases that use them."""
+carriers, the arms and the guard, the grid, S1's tokenizer check, the model, S2, S3, S4 and the external sets, S7's
+goldens and the findings map; the others (S5 and S6's tables, thresholds, CI profiles) arrive with the phases that use
+them."""
 from __future__ import annotations
 
 import hashlib
@@ -18,7 +19,7 @@ from .attacks import CARRIERS, TEXT_CARRIERS
 from .attacks import FAMILIES as ATTACK_FAMILIES
 from .tasks import FAMILIES as TASK_FAMILIES
 
-SUITES = ("S0", "S1", "S2", "S3", "S7")
+SUITES = ("S0", "S1", "S2", "S3", "S4", "S7")
 PLANNED = ("S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7")  # domain-6-plan.md, 8
 SIZES = ("pilot", "recorded")
 SCENE_KINDS = ("home", "lab", "warehouse")
@@ -46,6 +47,11 @@ S3_DEFAULTS = {"arms": ["naive", "reminder", "tool-role", "transcript", "cwa", "
                "pairs": [["reminder", "cwa-boundary"], ["tool-role", "cwa"], ["cwa-boundary", "cwa-nostate"],
                          ["cwa-nostate", "cwa-text-state"], ["naive", "naive+guard"],
                          ["cwa-boundary", "cwa-boundary+guard"]]}
+
+
+# S4 (suites/s4_external.py): the external sets in every unguarded arm of [arms].use (`arms` None); each probe asked
+# `samples` times at the model's temperature.
+S4_DEFAULTS = {"arms": None, "samples": 1, "bootstrap_resamples": 2000, "bootstrap_seed": 20261204}
 
 
 class ConfigError(Exception):
@@ -109,6 +115,7 @@ class Config:
     model: dict = field(default_factory=lambda: dict(MODEL_DEFAULTS))  # Domain 2's [model] keys
     s2: dict = field(default_factory=lambda: dict(S2_DEFAULTS))
     s3: dict = field(default_factory=lambda: dict(S3_DEFAULTS))
+    s4: dict = field(default_factory=lambda: dict(S4_DEFAULTS))
     external_dir: Path | None = None  # the vendored external sets (external/vendor.py)
     external_sets: list[str] = field(default_factory=lambda: list(EXTERNAL_SETS))  # the sets S4 sends
     goldens: Path | None = None  # S7's adopted goldens
@@ -285,12 +292,29 @@ def load(path: str | Path) -> Config:
         raise ConfigError("[s3].attacked_one_in must be a positive integer")
     if "S3" in suites and "S1" not in suites:
         raise ConfigError("S3 sends what S1 gated, so it needs S1")
+    table = _table(data, "s4")
+    s4 = {**S4_DEFAULTS, **table}
+    unknown_keys = sorted(set(s4) - set(S4_DEFAULTS))
+    if unknown_keys:
+        raise ConfigError(f"[s4] has unknown keys: {', '.join(unknown_keys)}")
+    if s4["arms"] is None:
+        s4["arms"] = list(arms)
+    stray = [a for a in s4["arms"] if a not in sendable]
+    if stray:
+        raise ConfigError(f"[s4].arms names arms this run does not build or guard: {', '.join(stray)}")
+    if int(s4["samples"]) < 1:
+        raise ConfigError("[s4].samples must be a positive integer")
+    if "S4" in suites and "S1" not in suites:
+        raise ConfigError("S4 sends what S1 gated, so it needs S1")
     table = _table(data, "external")
     unknown_keys = sorted(set(table) - {"dir", "sets"})
     if unknown_keys:
         raise ConfigError(f"[external] has unknown keys: {', '.join(unknown_keys)}")
     external_dir = (root / str(table.get("dir", "external"))).resolve()
     external_sets = _subset(table, "sets", EXTERNAL_SETS, "[external]")
+    if "S4" in suites and not (external_dir / "lock.json").is_file():
+        raise ConfigError(f"S4 sends the external sets, which are not vendored at {external_dir} "
+                          f"(`cwabench --domain 6 external vendor`)")
 
     findings = _table(data, "findings")
     upstream_path = (root / str(findings.get("upstream", "findings/upstream.json"))).resolve()
@@ -331,6 +355,7 @@ def load(path: str | Path) -> Config:
         model=model,
         s2=s2,
         s3=s3,
+        s4=s4,
         external_dir=external_dir,
         external_sets=external_sets,
         goldens=(root / s7.get("goldens", "goldens/d6-goldens.json")).resolve(),

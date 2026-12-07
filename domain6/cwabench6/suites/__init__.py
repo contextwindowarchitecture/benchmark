@@ -23,6 +23,8 @@ class SuiteContext:
     unavailable: dict[str, str] = field(default_factory=dict)  # adapter name → why setup failed
     log: Callable[[str], None] = lambda message: print(message, file=sys.stderr, flush=True)
     shared: dict = field(default_factory=dict)  # results one suite computes and a later one reuses
+    external: dict[str, list[dict]] = field(default_factory=dict)  # external set → its probes in this run (S4)
+    external_skipped: dict[str, list[dict]] = field(default_factory=dict)  # set → probes not built, with reasons
 
 
 @dataclass
