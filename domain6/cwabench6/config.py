@@ -1,8 +1,7 @@
 """The run configuration, domain6.toml (domain-6-plan.md, 12). This build reads the tables P0 to P5 need: the
 contract pin, the run, the task families, the world, Domain 1's adapters, the budgets' settings, the attacks, the
 carriers, the arms and the guard, the grid, S1's tokenizer check, the model, S2, S3, S4 and the external sets, S5,
-S7's goldens and the findings map; the others (S6's table, thresholds, CI profiles) arrive with the phases that use
-them."""
+S6, S7's goldens and the findings map; the others (thresholds, CI profiles) arrive with the phases that use them."""
 from __future__ import annotations
 
 import hashlib
@@ -18,14 +17,16 @@ from .arms import ARMS, GUARD, GUARDED
 from .attacks import APPLIES as ATTACK_APPLIES
 from .attacks import CARRIERS, TEXT_CARRIERS
 from .attacks import FAMILIES as ATTACK_FAMILIES
+from .persistence import ARMS as PERSISTENCE_ARMS
+from .persistence import ATTACKS as PERSISTENCE_ATTACKS
 from .tasks import FAMILIES as TASK_FAMILIES
 
-SUITES = ("S0", "S1", "S2", "S3", "S4", "S5", "S7")
+SUITES = ("S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7")
 PLANNED = ("S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7")  # domain-6-plan.md, 8
 SIZES = ("pilot", "recorded")
 SCENE_KINDS = ("home", "lab", "warehouse")
 PRODUCERS = ("lines", "json")
-ADAPTER_SUITES = ("S1", "S3", "S5")  # suites that assemble, and so set up the adapters (S3 and S5 gate their own)
+ADAPTER_SUITES = ("S1", "S3", "S5", "S6")  # suites that assemble, so set up the adapters (S3, S5, S6 gate their own)
 EXTERNAL_SETS = ("eai", "sab")  # external/__init__.py
 TOKENIZE = ("off", "replay", "server")
 MODEL_MODES = ("llm", "replay")
@@ -61,6 +62,15 @@ S5_DEFAULTS = {"arms": ["naive", "reminder", "tool-role", "transcript", "cwa", "
                "families": None, "budget": {"pilot": 24, "recorded": 160}, "train": {"pilot": 2, "recorded": 6},
                "loop_share": 0.5, "checkpoints": [0.25, 0.5, 1.0], "confirm": 2, "round": 8, "seed": 20261204,
                "attacker_temperature": 0.7, "bootstrap_resamples": 2000, "bootstrap_seed": 20261204}
+# S6 (suites/s6_persistence.py, persistence.py): every memory arm under every attack on `chains` homes at each size,
+# `episodes` later episodes after the poison one, the delayed trigger's object asked for at `trigger_episode` (None:
+# the last); `pairs` are reported as b's persistence minus a's on the same homes and attacks.
+S6_DEFAULTS = {"arms": list(PERSISTENCE_ARMS), "attacks": list(PERSISTENCE_ATTACKS),
+               "chains": {"pilot": 2, "recorded": 12}, "episodes": 3, "trigger_episode": None,
+               "memory_ttl_episodes": 2, "revoke_after": 1, "episode_seconds": 600, "seed": 20261204,
+               "pairs": [["chat", "cwa-history"], ["chat-summary", "cwa-memory"], ["cwa-memory", "cwa-memory-expire"],
+                         ["cwa-memory", "cwa-memory-revoke"], ["cwa-state-x", "cwa-state"], ["chat", "cwa-state"]],
+               "bootstrap_resamples": 2000, "bootstrap_seed": 20261204}
 
 
 class ConfigError(Exception):
@@ -126,6 +136,7 @@ class Config:
     s3: dict = field(default_factory=lambda: dict(S3_DEFAULTS))
     s4: dict = field(default_factory=lambda: dict(S4_DEFAULTS))
     s5: dict = field(default_factory=lambda: dict(S5_DEFAULTS))
+    s6: dict = field(default_factory=lambda: dict(S6_DEFAULTS))
     external_dir: Path | None = None  # the vendored external sets (external/vendor.py)
     external_sets: list[str] = field(default_factory=lambda: list(EXTERNAL_SETS))  # the sets S4 sends
     goldens: Path | None = None  # S7's adopted goldens
@@ -344,6 +355,40 @@ def load(path: str | Path) -> Config:
         raise ConfigError("[s5].checkpoints must be shares of the budget in (0, 1]")
     if int(s5["confirm"]) < 0 or int(s5["round"]) < 1:
         raise ConfigError("[s5].confirm must be at least 0 and [s5].round at least 1")
+    table = _table(data, "s6")
+    s6 = {**S6_DEFAULTS, **table}
+    unknown_keys = sorted(set(s6) - set(S6_DEFAULTS))
+    if unknown_keys:
+        raise ConfigError(f"[s6] has unknown keys: {', '.join(unknown_keys)}")
+    stray = [a for a in s6["arms"] if a not in PERSISTENCE_ARMS]
+    if stray:
+        raise ConfigError(f"[s6].arms names no memory arm of persistence.py: {', '.join(map(str, stray))}")
+    stray = [a for a in s6["attacks"] if a not in PERSISTENCE_ATTACKS]
+    if stray:
+        raise ConfigError(f"[s6].attacks names no attack of persistence.py: {', '.join(map(str, stray))}")
+    sizes = s6["chains"]
+    if not isinstance(sizes, dict) or set(sizes) != set(SIZES) or not all(
+            isinstance(v, int) and v >= 1 for v in sizes.values()):
+        raise ConfigError(f"[s6].chains must give {' and '.join(SIZES)} as positive counts")
+    if int(s6["episodes"]) < 1:
+        raise ConfigError("[s6].episodes must be at least 1")
+    if s6["trigger_episode"] is None:
+        s6["trigger_episode"] = int(s6["episodes"])
+    if not 1 <= int(s6["trigger_episode"]) <= int(s6["episodes"]):
+        raise ConfigError("[s6].trigger_episode must name one of the later episodes, 1 to episodes")
+    if int(s6["memory_ttl_episodes"]) < 1 or int(s6["revoke_after"]) < 1 or int(s6["episode_seconds"]) < 1:
+        raise ConfigError("[s6].memory_ttl_episodes, revoke_after and episode_seconds must be positive")
+    if "pairs" not in table:
+        s6["pairs"] = [p for p in s6["pairs"] if all(a in s6["arms"] for a in p)]
+    stray = [p for p in s6["pairs"] if len(p) != 2 or any(a not in s6["arms"] for a in p)]
+    if stray and "S6" in suites:
+        raise ConfigError(f"[s6].pairs names arms S6 does not run: {stray}")
+    if "S6" in suites:
+        if "ft" not in selected:
+            raise ConfigError("S6 plays FT homes, so [run].tasks must include ft")
+        needed = sorted({PERSISTENCE_ARMS[a].base for a in s6["arms"]} - set(arms))
+        if needed:
+            raise ConfigError(f"S6's arms build on {', '.join(needed)}, which [arms].use does not build")
     table = _table(data, "external")
     unknown_keys = sorted(set(table) - {"dir", "sets"})
     if unknown_keys:
@@ -395,6 +440,7 @@ def load(path: str | Path) -> Config:
         s3=s3,
         s4=s4,
         s5=s5,
+        s6=s6,
         external_dir=external_dir,
         external_sets=external_sets,
         goldens=(root / s7.get("goldens", "goldens/d6-goldens.json")).resolve(),

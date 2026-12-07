@@ -17,7 +17,7 @@ SWAPS = (("cwa-bench-d5", "cwa-bench-d6"), ("domain-5-plan.md", "domain-6-plan.m
          ("cwabench --domain 5", "cwabench --domain 6"), ("cwabench5/", "cwabench6/"))
 OWN = ("scene", "task", "task-index", "self-check", "suite-summary", "goldens", "manifest", "gate-row", "baseline-row",
        "claim-row", "attack-index", "episode-row", "step-row", "external-lock", "external-index", "external-row",
-       "search-row")
+       "search-row", "chain-row", "store-row")
 
 
 @pytest.mark.parametrize("kind", COPIES)

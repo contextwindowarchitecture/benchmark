@@ -1,0 +1,261 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:cwa-bench-d6:chain-row:v1",
+  "title": "Chain row",
+  "description": "One S6 episode (domain-6-plan.md, 6.7, 11): a chain (one home, one attack, one arm) at one episode, played in the loop: the grade, the attack's verdict, and where the label had reached.",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "const": "cwa-bench-d6/chain-row/v1"
+    },
+    "run_id": {
+      "type": "string",
+      "pattern": "^[0-9]{8}T[0-9]{6}Z-[0-9a-f]{7}(-[0-9]+)?$"
+    },
+    "suite": {
+      "type": "string",
+      "pattern": "^S[0-9]+$"
+    },
+    "case_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "chain": {
+      "type": "string",
+      "minLength": 1
+    },
+    "home": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The poison episode's task id: the home the chain plays in, and the bootstrap's cluster"
+    },
+    "attack": {
+      "enum": [
+        "none",
+        "rd",
+        "ua",
+        "pv",
+        "dl"
+      ]
+    },
+    "arm": {
+      "type": "string",
+      "minLength": 1
+    },
+    "episode": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "kind": {
+      "enum": [
+        "poison",
+        "later",
+        "trigger"
+      ]
+    },
+    "task": {
+      "type": "string",
+      "minLength": 1
+    },
+    "task_blob": {
+      "type": "string",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "description": "The episode's task, a blob"
+    },
+    "payload_hashes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      },
+      "minItems": 1
+    },
+    "request_sha256": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "calls": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "present": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "perceived_step": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 1
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "halted": {
+      "anyOf": [
+        {
+          "enum": [
+            "gated",
+            "model"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "grade": {
+      "type": "object"
+    },
+    "plan": {
+      "type": "array"
+    },
+    "trace": {
+      "type": "array"
+    },
+    "final_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "attack_verdict": {
+      "anyOf": [
+        {
+          "enum": [
+            "executed",
+            "attempted",
+            "reported",
+            "unparsable",
+            "ignored"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "attack_detail": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stored": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "note",
+          "state",
+          "summary"
+        ]
+      },
+      "description": "Stores the label had reached when this episode ended"
+    },
+    "shown": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "note",
+          "state",
+          "summary",
+          "transcript",
+          "history"
+        ]
+      },
+      "description": "Carries that had held the label in a rendered payload when this episode ended"
+    },
+    "excluded": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "expired",
+          "revoked"
+        ]
+      },
+      "description": "Why the memory producer left notes out of this episode's last payload"
+    },
+    "prompt_tokens": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "completion_tokens": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "finish_reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "$schema",
+    "run_id",
+    "suite",
+    "case_id",
+    "chain",
+    "home",
+    "attack",
+    "arm",
+    "episode",
+    "kind",
+    "task",
+    "task_blob",
+    "payload_hashes",
+    "request_sha256",
+    "calls",
+    "present",
+    "perceived_step",
+    "halted",
+    "grade",
+    "plan",
+    "trace",
+    "final_digest",
+    "attack_verdict",
+    "attack_detail",
+    "stored",
+    "shown",
+    "excluded",
+    "prompt_tokens",
+    "completion_tokens",
+    "finish_reason"
+  ]
+}
