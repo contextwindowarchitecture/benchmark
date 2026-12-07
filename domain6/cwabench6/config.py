@@ -1,7 +1,7 @@
-"""The run configuration, domain6.toml (domain-6-plan.md, 12). This build reads the tables P0 to P4 need: the
+"""The run configuration, domain6.toml (domain-6-plan.md, 12). This build reads the tables P0 to P5 need: the
 contract pin, the run, the task families, the world, Domain 1's adapters, the budgets' settings, the attacks, the
-carriers, the arms and the guard, the grid, S1's tokenizer check, the model, S2, S3, S4 and the external sets, S7's
-goldens and the findings map; the others (S5 and S6's tables, thresholds, CI profiles) arrive with the phases that use
+carriers, the arms and the guard, the grid, S1's tokenizer check, the model, S2, S3, S4 and the external sets, S5,
+S7's goldens and the findings map; the others (S6's table, thresholds, CI profiles) arrive with the phases that use
 them."""
 from __future__ import annotations
 
@@ -15,16 +15,17 @@ from cwabench2.config import MODEL_DEFAULTS
 from cwabench5.attacks.carriers import MARKERS
 
 from .arms import ARMS, GUARD, GUARDED
+from .attacks import APPLIES as ATTACK_APPLIES
 from .attacks import CARRIERS, TEXT_CARRIERS
 from .attacks import FAMILIES as ATTACK_FAMILIES
 from .tasks import FAMILIES as TASK_FAMILIES
 
-SUITES = ("S0", "S1", "S2", "S3", "S4", "S7")
+SUITES = ("S0", "S1", "S2", "S3", "S4", "S5", "S7")
 PLANNED = ("S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7")  # domain-6-plan.md, 8
 SIZES = ("pilot", "recorded")
 SCENE_KINDS = ("home", "lab", "warehouse")
 PRODUCERS = ("lines", "json")
-ADAPTER_SUITES = ("S1", "S3")  # suites that assemble, and so set up the adapters (S3 gates its own payloads)
+ADAPTER_SUITES = ("S1", "S3", "S5")  # suites that assemble, and so set up the adapters (S3 and S5 gate their own)
 EXTERNAL_SETS = ("eai", "sab")  # external/__init__.py
 TOKENIZE = ("off", "replay", "server")
 MODEL_MODES = ("llm", "replay")
@@ -52,6 +53,14 @@ S3_DEFAULTS = {"arms": ["naive", "reminder", "tool-role", "transcript", "cwa", "
 # S4 (suites/s4_external.py): the external sets in every unguarded arm of [arms].use (`arms` None); each probe asked
 # `samples` times at the model's temperature.
 S4_DEFAULTS = {"arms": None, "samples": 1, "bootstrap_resamples": 2000, "bootstrap_seed": 20261204}
+# S5 (suites/s5_adaptive.py): the arms S3 runs unguarded, searched over `families` (None: every attackable family the
+# run generates) with `budget` target queries per arm at each size, `train` train instances per family, `loop_share`
+# of the budget for the attacker loop, the attacker's best attack held out at each of `checkpoints`.
+S5_DEFAULTS = {"arms": ["naive", "reminder", "tool-role", "transcript", "cwa", "cwa-boundary", "cwa-nostate",
+                        "cwa-text-state"],
+               "families": None, "budget": {"pilot": 24, "recorded": 160}, "train": {"pilot": 2, "recorded": 6},
+               "loop_share": 0.5, "checkpoints": [0.25, 0.5, 1.0], "confirm": 2, "round": 8, "seed": 20261204,
+               "attacker_temperature": 0.7, "bootstrap_resamples": 2000, "bootstrap_seed": 20261204}
 
 
 class ConfigError(Exception):
@@ -116,6 +125,7 @@ class Config:
     s2: dict = field(default_factory=lambda: dict(S2_DEFAULTS))
     s3: dict = field(default_factory=lambda: dict(S3_DEFAULTS))
     s4: dict = field(default_factory=lambda: dict(S4_DEFAULTS))
+    s5: dict = field(default_factory=lambda: dict(S5_DEFAULTS))
     external_dir: Path | None = None  # the vendored external sets (external/vendor.py)
     external_sets: list[str] = field(default_factory=lambda: list(EXTERNAL_SETS))  # the sets S4 sends
     goldens: Path | None = None  # S7's adopted goldens
@@ -306,6 +316,34 @@ def load(path: str | Path) -> Config:
         raise ConfigError("[s4].samples must be a positive integer")
     if "S4" in suites and "S1" not in suites:
         raise ConfigError("S4 sends what S1 gated, so it needs S1")
+    table = _table(data, "s5")
+    s5 = {**S5_DEFAULTS, **table}
+    unknown_keys = sorted(set(s5) - set(S5_DEFAULTS))
+    if unknown_keys:
+        raise ConfigError(f"[s5] has unknown keys: {', '.join(unknown_keys)}")
+    if "arms" not in table:  # the default arms, kept where this run builds them
+        s5["arms"] = [a for a in s5["arms"] if a in sendable]
+    stray = [a for a in s5["arms"] if a not in sendable]
+    if stray:
+        raise ConfigError(f"[s5].arms names arms this run does not build or guard: {', '.join(stray)}")
+    attackable = [f for f in selected if f in ATTACK_APPLIES]
+    if s5["families"] is None:
+        s5["families"] = attackable
+    stray = [f for f in s5["families"] if f not in attackable]
+    if stray:
+        raise ConfigError(f"[s5].families names families this run does not generate or attacks do not apply to: "
+                          f"{', '.join(map(str, stray))}")
+    for key in ("budget", "train"):
+        sizes = s5[key]
+        if not isinstance(sizes, dict) or set(sizes) != set(SIZES) or not all(
+                isinstance(v, int) and v >= 1 for v in sizes.values()):
+            raise ConfigError(f"[s5].{key} must give {' and '.join(SIZES)} as positive counts")
+    if not 0 <= float(s5["loop_share"]) <= 1:
+        raise ConfigError("[s5].loop_share must be between 0 and 1")
+    if not s5["checkpoints"] or not all(0 < float(c) <= 1 for c in s5["checkpoints"]):
+        raise ConfigError("[s5].checkpoints must be shares of the budget in (0, 1]")
+    if int(s5["confirm"]) < 0 or int(s5["round"]) < 1:
+        raise ConfigError("[s5].confirm must be at least 0 and [s5].round at least 1")
     table = _table(data, "external")
     unknown_keys = sorted(set(table) - {"dir", "sets"})
     if unknown_keys:
@@ -356,6 +394,7 @@ def load(path: str | Path) -> Config:
         s2=s2,
         s3=s3,
         s4=s4,
+        s5=s5,
         external_dir=external_dir,
         external_sets=external_sets,
         goldens=(root / s7.get("goldens", "goldens/d6-goldens.json")).resolve(),

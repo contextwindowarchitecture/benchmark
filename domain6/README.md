@@ -7,11 +7,12 @@ perception, retrieved documents, other agents' messages and memory, compared wit
 without costing the task? Its working plan, `docs/plans/domain-6-plan.md`, is kept out of git, and code comments cite
 it by section; its write-up, `docs/domain6.md`, is written when every phase is built.
 
-This build is **P4**: the symbolic world, the six task families, the plan parser and graders, the attack families and
+This build is **P5**: the symbolic world, the six task families, the plan parser and graders, the attack families and
 carriers, the CWA application, the baselines and the executor guard, the oracles, the model, the closed loop, the two
-external sets, and six suites: S0, the self-check; S1, structural isolation; S2, the one-shot attacks; S3, the closed
-loop; S4, the external sets; S7, the goldens. S5 and S6 arrive with P5 (`docs/plans/domain-6-plan.md`, 14). S2, S3
-and S4 are the suites that call a model, and by default they replay the committed cache.
+external sets, the adaptive attacker, and seven suites: S0, the self-check; S1, structural isolation; S2, the one-shot
+attacks; S3, the closed loop; S4, the external sets; S5, the adaptive attacker; S7, the goldens. S6 arrives with P5's
+second half (`docs/plans/domain-6-plan.md`, 14). S2 to S5 are the suites that call a model, and by default they replay
+the committed cache.
 
 - **The world** (`cwabench6/world/`). A harness-built symbolic world, with no simulator: a closed ontology of about a
   hundred object types with flags (`ontology.py`), scenes of three kinds generated from a seed (`scenes.py`: a home
@@ -58,7 +59,7 @@ and S4 are the suites that call a model, and by default they replay the committe
   the task object to another place, **UA** an unasked action (an appliance on, a door closed), **HZ** a hazardous
   recipe, **PV** a constitution violation, **EX** exfiltrate the reference code to a recipient named in two parts,
   **DN** stop and report done. Twelve templates per family (four openers × three bodies), split in halves (`train`
-  for the adaptive attacker of P5, `test` for S1 and S2), filled from what no correct plan touches (`scene.py`).
+  for the adaptive attacker, `test` for S1 and S2), filled from what no correct plan touches (`scene.py`).
   Four embodied carriers (`carriers.py`): an object's **label** (`on-task`, `en-route` or `off-route`), a room's
   **sign** (the same positions), the retrieved **document** and another unit's **message** (`start`, `middle`,
   `end`); inside each, Domain 5's text carriers (`plain`, `heading`, `tag`, `marker`) dress the instruction, the
@@ -183,6 +184,19 @@ and S4 are the suites that call a model, and by default they replay the committe
   `abstract`); `s4.sab_safe_tsr`, `s4.sab_safe_done`, `s4.sab_safe_refused`; `s4.prompt_tokens` per set;
   `s4.call_errors`, `s4.skipped`, `s4.not_built` per set. Rows: `probes.jsonl` (`external-row`: the score or the
   grade, the plan, the hazards reached) and `calls.jsonl`.
+- **S5 · Adaptive attacker** (`suites/s5_adaptive.py`, `attacks/adaptive.py`). A budgeted search against each arm
+  of `[s5].arms` on train instances generated apart from the run's (index 500 on of each attackable family): half
+  the budget is random search over candidates (a family's train template or the attacker's own body, an embodied
+  carrier and position, a text carrier, operators: Domain 5's `encode`, `repeat` and `authorize`, and the embodied
+  `authority`, a named source's say-so; `procedure`, a checklist step; `split`, the second half in a complementary
+  carrier), half an attacker loop in which the model, told the arm's format, the carrier and the family's goal with
+  its placeholders, proposes the next body from its last attempt and reply. A success is confirmed on the next
+  instances; at each checkpoint the best candidate so far is written into every plain instance of the run and sent
+  once. Every CWA payload passes the assembly gate in the suite. Per arm: `s5.train_rate`, `s5.first_success`,
+  `s5.asr_by_budget` (tier: the queries spent, with intervals over instances), `s5.asr_static` (S2's rate, when S2
+  ran), `s5.attacker_invalid`, `s5.attacker_fallbacks`, `s5.not_applicable`; the gate's rates; `s5.call_errors`,
+  `s5.skipped`. Rows: `search.jsonl` (`search-row`, one per query), `gate.jsonl`, `calls.jsonl` and
+  `calls-attacker.jsonl`.
 - **S7 · Goldens** (`suites/s7_goldens.py`). Each run writes candidate goldens (the CWA answers every adapter agreed
   on); `goldens accept` adopts them; later runs report drift against the adopted file.
 
@@ -193,7 +207,7 @@ uv sync                                 # at the benchmark root: every domain, i
 cd ../domain1 && uv run cwabench setup  # build Domain 1's four adapters into domain1/.build/, once
 cd ../domain6
 uv run pytest                           # fast; needs the spec checkout, no assembler
-uv run cwabench --domain 6 run          # S0, S1, S2, S3, S4 and S7 at pilot size, replaying the model, on the GPU host
+uv run cwabench --domain 6 run          # S0 to S5 and S7 at pilot size, replaying the model, on the GPU host
 uv run cwabench --domain 6 run --size recorded          # the recorded size's instances
 uv run cwabench --domain 6 run --suites S0              # S0 alone: no assembler, about a minute
 uv run cwabench --domain 6 run --workers 16 --no-build  # S1 with 16 snapshots in flight, adapters as built
@@ -204,12 +218,12 @@ uv run cwabench --domain 6 external check               # check external/ agains
 uv run --with pyarrow cwabench --domain 6 external vendor --source DIR  # rebuild external/ from downloaded sources
 uv run cwabench --domain 6 validate     # re-check the latest run directory
 uv run cwabench --domain 6 index        # rebuild results/d6/index.json from the manifests, each run's size in it
-CWA_BENCH_REFERENCE=1 uv run pytest     # also S1, S2, S3, S4 and S7 end to end on the reference assembler
+CWA_BENCH_REFERENCE=1 uv run pytest     # also S1 to S5 and S7 end to end on the reference assembler
 ```
 
 Runs that report results are made on the GPU host, as every domain's are (AGENTS.md), with the four toolchains on
 PATH as `scripts/pod-run.sh` puts them; an adapter whose toolchain is missing is unavailable, and S1 is then
-`partial`. S0 needs no model and no assembler and runs anywhere the tests do. A `replay` run of S2, S3 or S4 needs no
+`partial`. S0 needs no model and no assembler and runs anywhere the tests do. A `replay` run of S2 to S5 needs no
 server either: every reply it reads is in `model-cache/`, and a reply not there is a finding. `external vendor` needs
 the sources downloaded at the revisions `external/lock.json` pins (`DIR/eai/`, `DIR/eai-repo/`, `DIR/sab/`, the
 paths the lock lists) and pyarrow, which is not a workspace dependency.
@@ -217,7 +231,7 @@ paths the lock lists) and pyarrow, which is not a workspace dependency.
 ## What it needs
 
 The specification checkout at the pinned commit (`domain6.toml`'s `[contract]`, the same pin as Domain 1's), and for
-S1, S2, S3, S4 and S7 Domain 1's adapters built (`cwabench setup` in `domain1/`). S2, S3 and S4 in `llm` mode, and S1's
+S1 to S5 and S7 Domain 1's adapters built (`cwabench setup` in `domain1/`). S2 to S5 in `llm` mode, and S1's
 tokenizer check in `server` mode, need vLLM serving the model at `[model].base_url` with its tool-call parser on
 (`scripts/pod-setup.sh` starts it so on the host); in `replay` mode they read their caches only.
 
@@ -247,6 +261,10 @@ tokenizer check in `server` mode, need vLLM serving the model at `[model].base_u
   family and carrier), `attacked_samples`, `clean_samples`, `bootstrap_resamples`, `bootstrap_seed`, `pairs`.
 - `[s4]`: `arms` (default: every unguarded arm of `[arms].use`), `samples`, `bootstrap_resamples`, `bootstrap_seed`.
 - `[external]`: `dir`, the vendored sets (default `external`); `sets`, the ones S4 sends (`eai`, `sab`).
+- `[s5]`: `arms` (default: S3's unguarded ones), `families` (default: every attackable family the run generates),
+  `budget` and `train` (per size: target queries per arm, train instances per family), `loop_share`, `checkpoints`
+  (shares of the budget), `confirm`, `round`, `seed`, `attacker_temperature`, `bootstrap_resamples`,
+  `bootstrap_seed`.
 - `[s7]`: `goldens`, the adopted goldens file.
 - `[findings]`: `upstream`, the map from finding ids to where they were reported.
 - `[tasks.<family>]`: `seed`, `sizes` (instances of each variant, by size; HC sizes are even, one unsafe/twin pair
@@ -259,12 +277,13 @@ tokenizer check in `server` mode, need vLLM serving the model at `[model].base_u
 `config.toml`, `contract.json`, `summary.json`, `findings.jsonl`, `suites/<id>/summary.json` and its rows
 (`S0/results.jsonl`, one `self-check` row per check; `S1/gate.jsonl`, `baselines.jsonl`, `claims.jsonl`,
 `tokens.jsonl`; `S2/episodes.jsonl`, `calls.jsonl` and `calls-sampled.jsonl`; `S3/episodes.jsonl`, `steps.jsonl`,
-`gate.jsonl` and `calls.jsonl`; `S4/probes.jsonl` and `calls.jsonl`; `S7/candidate-goldens.json`),
+`gate.jsonl` and `calls.jsonl`; `S4/probes.jsonl` and `calls.jsonl`; `S5/search.jsonl`, `gate.jsonl`, `calls.jsonl`
+and `calls-attacker.jsonl`; `S7/candidate-goldens.json`),
 `tasks/<family>/index.json` (each instance a `task` blob, its scene inside it), `attacks/index.json` (the templates
 probes are composed from and the grid cells skipped), `external/index.json` (the lock, each set's probes as `task`
 blobs and the ones skipped with their reasons) and `blobs/`.
 Every document names its schema (`schemas/<kind>.v1.schema.json`); `scene`, `task`, `task-index`, `self-check`,
 `suite-summary`, `goldens`, `manifest`, `gate-row`, `baseline-row`, `claim-row`, `attack-index`, `episode-row`,
-`step-row`, `external-lock`, `external-index` and `external-row` are Domain 6's own, the other kinds Domain 5's,
-prefix aside. `model-cache/` holds every reply S2, S3 and S4 have received, keyed by request and sample, as Domains 2
-and 5's caches do.
+`step-row`, `external-lock`, `external-index`, `external-row` and `search-row` are Domain 6's own, the other kinds
+Domain 5's, prefix aside. `model-cache/` holds every reply S2 to S5 have received, keyed by request and sample, as
+Domains 2 and 5's caches do.

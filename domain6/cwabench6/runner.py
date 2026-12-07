@@ -27,11 +27,11 @@ from . import __version__, attacks, external, grid, output, tasks
 from .attacks.families import APPLIES, BODIES, OPENERS
 from .config import ADAPTER_SUITES, Config, ConfigError
 from .suites import (SuiteContext, SuiteResult, s0_selfcheck, s1_structure, s2_attacks, s3_loop, s4_external,
-                     s7_goldens)
+                     s5_adaptive, s7_goldens)
 
-# Canonical order: S2, S3 and S4 send what S1 gated, S3 compares with S2's rows, S7 reads S1's rows.
+# Canonical order: S2, S3 and S4 send what S1 gated, S3 and S5 compare with S2's rows, S7 reads S1's rows.
 SUITES = {"S0": s0_selfcheck, "S1": s1_structure, "S2": s2_attacks, "S3": s3_loop, "S4": s4_external,
-          "S7": s7_goldens}
+          "S5": s5_adaptive, "S7": s7_goldens}
 
 ROOT = Path(__file__).resolve().parent.parent
 D2_ROOT = ROOT.parent / "domain2"
