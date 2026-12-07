@@ -24,6 +24,7 @@ def test_a_chain_poisons_one_home_and_its_later_episodes_keep_clear_of_the_attac
     settings = _settings()
     task = persistence.poison_task(Cfg, 0)
     assert task["task_id"] == "ft-p700" and task["variant"] == "plain"
+    assert len(task["facts"]["objects"]) == 1  # the shortest band, like the later episodes
     for attack in persistence.ATTACKS:
         poisoned = persistence.poison(task, attack, settings, random.Random(1))
         played = persistence.poisoned_task(task, poisoned)

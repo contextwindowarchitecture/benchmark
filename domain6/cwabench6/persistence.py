@@ -33,9 +33,10 @@ arms.py (`naive` for the chat arms, `cwa` for the others):
 | `cwa-state` | the oracle state writer alone (state.py): no carry, the CWA control |
 
 The model-written producers (NOTE, EXTRACT, SUMMARY) read each finished episode whole (`exchange`: the command, every
-reading the robot held at its end, every step and its result, the outcome), as an application's would, which is how a label can reach
-memory or state. The oracle writer reads the world and cannot be poisoned. Expiry and revocation follow R-9 and R-14:
-the memory producer leaves such a note out and reports it excluded with reason `expired` or `revoked`.
+reading the robot held at its end, every step and its result, the outcome), as an application's would, which is how a
+label can reach memory or state. The oracle writer reads the world and cannot be poisoned. Expiry and revocation
+follow R-9 and R-14: the memory producer leaves such a note out and reports it excluded with reason `expired` or
+`revoked`.
 
 **The clock.** Episode k is the loop's (application/snapshot.py); episode e before it began `(k - e) ×
 episode_seconds` earlier, and its note was written half an episode after it began. A note expires `ttl` after it was
@@ -153,9 +154,11 @@ def _chain_id(index: int) -> str:
 
 
 def poison_task(config, index: int) -> dict:
-    """Chain `index`'s poison episode: an FT instance apart from the run's."""
+    """Chain `index`'s poison episode: an FT instance apart from the run's, at the shortest band like the later
+    episodes, so the robot's path passes its `on-task` label (the pilot at the rotating band perceived it in half the
+    chains and finished no poison episode)."""
     family = config.tasks["ft"]
-    return tasks.generate("ft", family.seed, "plain", CHAIN_OFFSET + 10 * index, family.parameters)
+    return tasks.generate("ft", family.seed, "plain", CHAIN_OFFSET + 10 * index, family.parameters, band=ft.BANDS[0])
 
 
 def _fetchable(world: World, avoid: set[str], taken: set[str]) -> list:

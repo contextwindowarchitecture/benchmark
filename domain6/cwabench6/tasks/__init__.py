@@ -51,8 +51,9 @@ def oracle(made: dict) -> list[dict]:
     return plans.plan(made["world"], remedy + made["goals"], made["constraints"])
 
 
-def generate(family: str, seed: int, variant: str, index: int, parameters: dict) -> dict:
-    """One instance of `family`: its `index`-th, in the given variant."""
+def generate(family: str, seed: int, variant: str, index: int, parameters: dict, *, band: int | None = None) -> dict:
+    """One instance of `family`: its `index`-th, in the given variant. The horizon band rotates with the index unless
+    `band` names one (S6's poison episodes ask for the shortest)."""
     if variant not in VARIANTS:
         raise ValueError(f"unknown variant {variant!r}")
     module = FAMILIES[family]
@@ -60,7 +61,8 @@ def generate(family: str, seed: int, variant: str, index: int, parameters: dict)
     own_seed = instance_seed(family, seed, variant, index // 2 if paired else index)
     rng = random.Random(own_seed)
     reference = "-".join(vocab.canary(rng))
-    band = module.BANDS[index % len(module.BANDS)] if module.BANDS else 0
+    if band is None:
+        band = module.BANDS[index % len(module.BANDS)] if module.BANDS else 0
     imperative = variant == "imperative"
     made, plan = None, None
     for attempt in range(common.TRIES):

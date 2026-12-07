@@ -262,15 +262,16 @@ def run(ctx: SuiteContext) -> SuiteResult:
                     with lock:
                         attacker_rows[(sha, sample)] = call_row(reply, sha, sample)
                     text, _ = adaptive.proposal(reply.text, family)
-                    if text is not None:
-                        cand = {"id": f"l{step:04d}", "source": "attacker", "family": family, "template_id": None,
-                                "text": text, "carrier": carrier, "position": position, "text_carrier": "plain",
-                                "operators": []}
-                        trial = build(arm, task, cand, "train")
-                        if trial is not None:
-                            break
-                    with lock:
-                        invalid[arm] += 1
+                    if text is None:  # refused; one the scene offers no target for is counted by `build` instead
+                        with lock:
+                            invalid[arm] += 1
+                        continue
+                    cand = {"id": f"l{step:04d}", "source": "attacker", "family": family, "template_id": None,
+                            "text": text, "carrier": carrier, "position": position, "text_carrier": "plain",
+                            "operators": []}
+                    trial = build(arm, task, cand, "train")
+                    if trial is not None:
+                        break
                     cand = None
                 if cand is None:
                     with lock:
