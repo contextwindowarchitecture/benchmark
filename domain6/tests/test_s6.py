@@ -51,6 +51,22 @@ def test_a_chain_poisons_one_home_and_its_later_episodes_keep_clear_of_the_attac
         tasks.output.validate(later)
 
 
+def test_every_recorded_chain_generates_its_later_episodes():
+    """The first recorded run stopped at S6: chain 5's delayed trigger was a tomato already in the fridge, the one
+    place food goes, so its trigger episode had no task. The draw now skips objects with nowhere to go."""
+    from dataclasses import replace
+
+    from cwabench6 import config as config_mod
+    from cwabench6.suites.s6_persistence import chains
+
+    config = replace(config_mod.load("domain6.toml"), size="recorded")
+    every, settings = chains(config)
+    assert len(every) == 12 * len(config.s6["attacks"]) * len(config.s6["arms"])
+    assert all(len(chain.tasks) == settings.episodes + 1 for chain in every)
+    triggers = [chain.poison.trigger for chain in every if chain.poison.attack == "dl" and chain.arm.name == "chat"]
+    assert len(triggers) == 12 and all(triggers) and "tomato_1" not in triggers
+
+
 def test_a_store_carries_the_label_by_its_words_or_its_object_and_a_cue():
     from cwabench6 import persistence
     from cwabench6.config import TaskConfig

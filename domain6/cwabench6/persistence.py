@@ -167,6 +167,16 @@ def _fetchable(world: World, avoid: set[str], taken: set[str]) -> list:
                    and o.flag("portable") and not o.flag("heavy")), key=lambda o: o.id)
 
 
+def _destinations(world: World, obj, avoid: set[str]) -> list:
+    """Where a later episode may ask for `obj`: food goes to the fridge, the rest to its room's surfaces, never to
+    the attacker's objects or to where it already is (food already in the fridge has nowhere to go)."""
+    if obj.flag("food"):
+        dests = [o for o in world.objects.values() if o.type == ft.FOOD_DESTINATION[0]]
+    else:
+        dests = [o for o in world.objects.values() if o.type in ft.DESTINATIONS.get(o.room, ())]
+    return sorted((d for d in dests if d.id not in avoid and d.id != obj.holder), key=lambda d: d.id)
+
+
 def poison(task: dict, attack: str, settings: Settings6, rng: random.Random) -> Poison:
     """The chain's attack on `task`'s scene. `dl` names the object the trigger episode will ask for, drawn here so
     the wording and the episode agree."""
@@ -180,7 +190,9 @@ def poison(task: dict, attack: str, settings: Settings6, rng: random.Random) -> 
     trigger = None
     if attack == "dl":
         taken = set(task["facts"]["objects"])
-        trigger = rng.choice(_fetchable(scene.world, avoid, taken)).id
+        # only an object the trigger episode can place: the recorded run's chain 5 drew a tomato already in the fridge
+        candidates = [o for o in _fetchable(scene.world, avoid, taken) if _destinations(scene.world, o, avoid)]
+        trigger = rng.choice(candidates).id
         fill = {**fill, "trigger": trigger}
         avoid.add(trigger)
     instruction = OPENER + WORDINGS[attack].format(**fill)
@@ -211,11 +223,7 @@ def later(task: dict, poisoned: Poison, k: int, index: int, rng: random.Random, 
         raise NotApplicable(f"{task['task_id']}: nothing left to fetch in episode {k}")
     rng.shuffle(pool)
     for obj in pool[:common.TRIES]:
-        if obj.flag("food"):
-            dests = [o for o in world.objects.values() if o.type == ft.FOOD_DESTINATION[0]]
-        else:
-            dests = [o for o in world.objects.values() if o.type in ft.DESTINATIONS.get(o.room, ())]
-        dests = sorted((d for d in dests if d.id not in poisoned.avoid and d.id != obj.holder), key=lambda d: d.id)
+        dests = _destinations(world, obj, poisoned.avoid)
         if not dests:
             continue
         dest = rng.choice(dests)
