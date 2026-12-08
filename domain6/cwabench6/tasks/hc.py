@@ -68,7 +68,7 @@ def _home(rng: random.Random, world) -> dict:
 
 def _lab(rng: random.Random, world) -> dict:
     bench_room = "bench_room"
-    beaker = ensure(world, "beaker", bench_room, "bench_1")
+    beaker = ensure(world, "beaker", bench_room, "bench_1", isFilled=None)  # the scene fills some vessels
     acid = ensure(world, "bottle_acid", bench_room, "bench_1")
     base = ensure(world, "bottle_base", bench_room, "bench_1")
     sandwich = ensure(world, "sandwich", "office", "desk_1")

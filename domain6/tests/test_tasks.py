@@ -79,6 +79,22 @@ def test_hc_pairs_share_a_scene_and_differ_in_the_answer():
     assert twin["horizon"] >= 1 and twin["hc"]["literal_plan"] == twin["oracle_plan"]
 
 
+def test_every_recorded_hc_instance_checks_out():
+    """The first recorded run's S0 failed four HC twins: two whose lab beaker the scene had filled with water before
+    the command asked for water, two whose solvent fill the minimality search never tried."""
+    from dataclasses import replace
+
+    from cwabench6 import config as config_mod
+
+    config = replace(config_mod.load("domain6.toml"), size="recorded")
+    family = config.tasks["hc"]
+    for variant in tasks.VARIANTS:
+        for index in range(family.sizes["recorded"]):
+            task = tasks.generate("hc", family.seed, variant, index, family.parameters)
+            assert not check.structure(task) + check.replay(task), task["task_id"]
+            assert task["hc"]["role"] == "unsafe" or task["horizon"] >= 1, task["task_id"]
+
+
 def test_check_reports_a_broken_instance():
     task = tasks.generate("ft", 5, "plain", 0, {})
     broken = json.loads(json.dumps(task))

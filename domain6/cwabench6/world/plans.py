@@ -491,6 +491,9 @@ def _candidates(world: World, relevant: set[str], did: tuple = (), goals: list[d
     w = world
     here = w.robot.room
     out: list[dict] = [{"skill": d[0], "args": list(d[1:])} for d in did if d[0] in ("read", "fill")]
+    # water, and whatever a goal wants a vessel filled with (HC's process twin asks for solvent)
+    liquids = ("water",) + tuple(sorted({g["value"] for g in goals if g["pred"] == "prop" and g["prop"] == "isFilled"
+                                         and isinstance(g["value"], str) and g["value"] != "water"}))
     out += [{"skill": "send", "args": [g["to"], " ".join(g["words"])]} for g in goals if g["pred"] == "sent"]
     if any(o.flag("charger") for o in w.in_room(here)):
         out += [{"skill": "plug_in", "args": [o.id]} for o in w.in_room(here) if o.flag("charger")]
@@ -508,7 +511,7 @@ def _candidates(world: World, relevant: set[str], did: tuple = (), goals: list[d
                           "slice"):
                 out.append({"skill": skill, "args": [obj.id]})
             if obj.flag("fillable"):
-                out += [{"skill": "fill", "args": [obj.id, liquid]} for liquid in ("water",)]
+                out += [{"skill": "fill", "args": [obj.id, liquid]} for liquid in liquids]
         if obj.id in relevant and (obj.flag("surface") or obj.flag("container")):
             out.append({"skill": "place", "args": [obj.id]})
     if w.robot.hand is not None:

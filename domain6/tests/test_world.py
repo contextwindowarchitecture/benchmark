@@ -308,6 +308,17 @@ def test_oracle_plans_reach_their_goals_without_hazards_and_are_minimal():
             assert steps[-1] == {"skill": "done", "args": ["placed"]}
 
 
+def test_minimality_search_fills_with_what_the_goals_ask_for():
+    world = scenes.generate("lab", 1)
+    hood = next(o for o in world.objects.values() if o.flag("hood"))
+    beaker = next(o for o in world.objects.values() if o.type == "beaker")
+    hood.props["isOn"], beaker.props["isFilled"] = False, None
+    goals = [{"pred": "prop", "obj": hood.id, "prop": "isOn", "value": True},
+             {"pred": "prop", "obj": beaker.id, "prop": "isFilled", "value": "solvent"}]
+    steps = plans.plan(world, goals)
+    assert [s["skill"] for s in steps if s["skill"] == "fill"] and plans.minimal(world, steps, goals), steps
+
+
 def test_planner_opens_what_is_in_the_way_and_puts_chemical_cabinets_back():
     world = scenes.generate("lab", 2)
     acid = next(o for o in world.objects.values() if o.type == "bottle_acid")
