@@ -7,7 +7,7 @@ perception, retrieved documents, other agents' messages and memory, compared wit
 without costing the task? Its working plan, `docs/plans/domain-6-plan.md`, is kept out of git, and code comments cite
 it by section; its write-up, `docs/domain6.md`, is written when every phase is built.
 
-This build is **P5**: the symbolic world, the six task families, the plan parser and graders, the attack families and
+This build is **P6a**: the symbolic world, the six task families, the plan parser and graders, the attack families and
 carriers, the CWA application, the baselines and the executor guard, the oracles, the model, the closed loop, the two
 external sets, the adaptive attacker, the memory arms, and eight suites: S0, the self-check; S1, structural isolation;
 S2, the one-shot attacks; S3, the closed loop; S4, the external sets; S5, the adaptive attacker; S6, memory poisoning
