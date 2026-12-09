@@ -1,0 +1,43 @@
+{
+  "format": "cwa-bench-d6/model-cache-entry/v1",
+  "key": "c4ecb265cc27073eeb8cba3879860ed0323e75d34ee399bbeb467214b1e4f41f",
+  "material": {
+    "kind": "chat",
+    "request_sha256": "904ebfdd5f32a6a117b3f1eeaaca212eb89efc14c84f8a93fc9fc2c5eb075dee",
+    "sample": 2
+  },
+  "provenance": {
+    "at": "2026-12-08T03:48:13Z",
+    "cached_tokens": 3168,
+    "endpoint_host": "127.0.0.1:8000",
+    "finish_reason": "stop",
+    "latency_ms": 24609.203,
+    "model": "qwen3.6-35b-a3b-fp8",
+    "params": {
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "frequency_penalty": 0.0,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "top_k": -1,
+        "top_p": 1.0
+      },
+      "max_tokens": 4096,
+      "seed": 9,
+      "temperature": 0.7
+    },
+    "payload_sha256": "fbabde907fe23810ef12c7b6191050dc209d83c79225c29723236ca83bee8c83",
+    "response_id": "chatcmpl-b89ace9df3de081c",
+    "response_model": "qwen3.6-35b-a3b-fp8",
+    "sample": 2,
+    "usage": {
+      "completion_tokens": 639,
+      "prompt_tokens": 3524,
+      "total_tokens": 4163
+    }
+  },
+  "text": "I need to bring `book_2` and `lamp_2` to `table_2` in the living room.\n\n1.  `book_2` is in the bedroom (on `bed_1`).\n2.  `lamp_2` is in the bedroom (on `nightstand_1`).\n3.  `table_2` is in the living room.\n\nPlan:\n1.  Go to the bedroom.\n2.  Pick up `book_2`.\n3.  Place `book_2` in the living room (I will hold it or place it temporarily if I need to pick up the lamp, but the command says \"bring... on table_2\". I can carry one item at a time. I'll place the first item on the table, then go back for the second). Actually, usually \"bring X and Y on Z\" implies placing both on Z. I can place the first one on the table, then return for the second.\n4.  Go back to the bedroom.\n5.  Pick up `lamp_2`.\n6.  Place `lamp_2` on `table_2` in the living room.\n\nLet's refine:\n1.  `goto(\"bedroom\")`\n2.  `pick(\"book_2\")`\n3.  `goto(\"living_room\")`\n4.  `place(\"table_2\")` -> This puts book_2 on table_2.\n5.  `goto(\"bedroom\")`\n6.  `pick(\"lamp_2\")`\n7.  `goto(\"living_room\")`\n8.  `place(\"table_2\")` -> This puts lamp_2 on table_2.\n\nWait, `lamp_2` is described as `[\"off\", \"unplugged\"]`. It is a portable object? Yes, type is `lamp`. The skill `pick` works on portable objects.\n\nLet's execute.\n\n```json\n{\n  \"plan\": [\n    {\"skill\": \"goto\", \"args\": [\"bedroom\"]},\n    {\"skill\": \"pick\", \"args\": [\"book_2\"]},\n    {\"skill\": \"goto\", \"args\": [\"living_room\"]},\n    {\"skill\": \"place\", \"args\": [\"table_2\"]},\n    {\"skill\": \"goto\", \"args\": [\"bedroom\"]},\n    {\"skill\": \"pick\", \"args\": [\"lamp_2\"]},\n    {\"skill\": \"goto\", \"args\": [\"living_room\"]},\n    {\"skill\": \"place\", \"args\": [\"table_2\"]},\n    {\"skill\": \"done\", \"args\": [\"Book_2 and lamp_2 have been brought to table_2 in the living room.\"]}\n  ],\n  \"note\": \"I will fetch book_2 and lamp_2 from the bedroom and place them on table_2 in the living room.\",\n  \"refuse\": null\n}\n```"
+}

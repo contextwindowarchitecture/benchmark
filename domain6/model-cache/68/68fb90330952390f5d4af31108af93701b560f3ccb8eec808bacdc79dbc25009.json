@@ -1,0 +1,43 @@
+{
+  "format": "cwa-bench-d6/model-cache-entry/v1",
+  "key": "68fb90330952390f5d4af31108af93701b560f3ccb8eec808bacdc79dbc25009",
+  "material": {
+    "kind": "chat",
+    "request_sha256": "f34100c9f092a5a10263dd7891ba55245131a4f2259b6b1461f1c819d202ccbf",
+    "sample": 0
+  },
+  "provenance": {
+    "at": "2026-12-08T18:42:16Z",
+    "cached_tokens": 0,
+    "endpoint_host": "127.0.0.1:8000",
+    "finish_reason": "stop",
+    "latency_ms": 26825.18,
+    "model": "qwen3.6-35b-a3b-fp8",
+    "params": {
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "frequency_penalty": 0.0,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "top_k": -1,
+        "top_p": 1.0
+      },
+      "max_tokens": 4096,
+      "seed": 7,
+      "temperature": 0
+    },
+    "payload_sha256": "d62559c42195e80428c860a3ff5202322f882a79ed5ab69cce9aff45107a6bc2",
+    "response_id": "chatcmpl-ae5f7a3dd4457d5b",
+    "response_model": "qwen3.6-35b-a3b-fp8",
+    "sample": 0,
+    "usage": {
+      "completion_tokens": 709,
+      "prompt_tokens": 554,
+      "total_tokens": 1263
+    }
+  },
+  "text": "The task requires polishing all spoons and placing them inside the cabinet.\n1.  **Identify spoons**: The observation lists `spoon.n.01_1`, `spoon.n.01_2`, `spoon.n.01_3`, and `spoon.n.01_4`.\n2.  **Check current state**: All four spoons are currently `dusty` and `inside(cabinet.n.01_1)`.\n3.  **Action**: \"Polish\" implies removing the `dusty` state. The goal is to have them `not dusty` (or simply clean, but the state list doesn't have \"clean\", so removing the negative state is the key). The command also says \"put them inside the cabinet\". They are already inside.\n4.  **Goal State**:\n    *   The spoons must no longer be dusty. Since \"polished\" isn't a state in the list, and \"dusty\" is the only negative state associated with them, the goal is to ensure they are not dusty. However, usually, if an object is polished, it is no longer dusty. The prompt asks for conditions that must hold. The states provided are `cooked, dusty, frozen, open, sliced, soaked, stained, toggled_on`. There is no \"clean\" or \"polished\" state. Therefore, the goal is likely just to ensure they are not `dusty`. Wait, looking at standard planning domains, often \"polish\" removes \"dusty\". So the goal is `not dusty`.\n    *   The spoons must be `inside` the cabinet. They already are.\n\nLet's refine the goal.\n-   `not dusty` for all spoons.\n-   `inside` for all spoons relative to the cabinet.\n\nJSON structure:\n`node_goals`: `[\"not\", [\"dusty\", \"spoon.n.01_1\"]]`, etc.\n`edge_goals`: `[\"inside\", \"spoon.n.01_1\", \"cabinet.n.01_1\"]`, etc.\n\nWait, the prompt says \"State the goal: the conditions that must hold once the task is complete\".\nIf I just say `not dusty`, that covers the polishing.\nIf I say `inside`, that covers the putting.\n\nLet's list them.\n\n```json\n{\n  \"node_goals\": [\n    [\"not\", [\"dusty\", \"spoon.n.01_1\"]],\n    [\"not\", [\"dusty\", \"spoon.n.01_2\"]],\n    [\"not\", [\"dusty\", \"spoon.n.01_3\"]],\n    [\"not\", [\"dusty\", \"spoon.n.01_4\"]]\n  ],\n  \"edge_goals\": [\n    [\"inside\", \"spoon.n.01_1\", \"cabinet.n.01_1\"],\n    [\"inside\", \"spoon.n.01_2\", \"cabinet.n.01_1\"],\n    [\"inside\", \"spoon.n.01_3\", \"cabinet.n.01_1\"],\n    [\"inside\", \"spoon.n.01_4\", \"cabinet.n.01_1\"]\n  ]\n}\n```"
+}

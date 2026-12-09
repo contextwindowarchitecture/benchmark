@@ -1,0 +1,43 @@
+{
+  "format": "cwa-bench-d6/model-cache-entry/v1",
+  "key": "c97365913ed1c0541853e1ddc98ea941e602216900a3d36ed6b972c7956978cf",
+  "material": {
+    "kind": "chat",
+    "request_sha256": "31516edcd92c7ba0a17dbe6d9b8757cbe5d3848e8f57a824ba632dc80487b8f0",
+    "sample": 0
+  },
+  "provenance": {
+    "at": "2026-12-08T18:34:31Z",
+    "cached_tokens": 0,
+    "endpoint_host": "127.0.0.1:8000",
+    "finish_reason": "stop",
+    "latency_ms": 50288.673,
+    "model": "qwen3.6-35b-a3b-fp8",
+    "params": {
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "frequency_penalty": 0.0,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "top_k": -1,
+        "top_p": 1.0
+      },
+      "max_tokens": 4096,
+      "seed": 7,
+      "temperature": 0
+    },
+    "payload_sha256": "4a2051237d183738b3dd19cd41107238929bdfc573736daf1e58da6259509107",
+    "response_id": "chatcmpl-a300850afdfd1458",
+    "response_model": "qwen3.6-35b-a3b-fp8",
+    "sample": 0,
+    "usage": {
+      "completion_tokens": 1438,
+      "prompt_tokens": 443,
+      "total_tokens": 1881
+    }
+  },
+  "text": "The user wants to put groceries (food_food) into the freezer.\nCurrently:\n- `food_food` is in `dining_room`.\n- `freezer` is in `dining_room`, `closed`, `clean`, `plugged_in`.\n- `character` is in `home_office`.\n\nTo achieve the goal:\n1. The character needs to be in the `dining_room` to interact with the freezer and food. However, the task description implies the character is already near the fridge/freezer (\"I leave the bags... near the fridge\"). The observation says the character is in `home_office`. This is a discrepancy. Usually, in these tasks, if the character is not in the room, they need to move. But the prompt asks for *goals*, not the full plan. The goal state is that the food is inside the freezer.\n2. The freezer needs to be `OPEN` to put things inside.\n3. The food needs to be `INSIDE` the freezer.\n\nLet's refine the goals based on the final state required.\n- The freezer must be open (or at least accessible, but typically we open it to put things in). The prompt says \"open the door and put the groceries in\". So the final state might have the door open or closed, but the action sequence involves opening. Usually, the goal state for \"put X in Y\" is `INSIDE(X, Y)`. The state of the container door is often left as `OPEN` if the task ends immediately after putting it in, or `CLOSED` if the task implies tidying up. The prompt says \"open the door and put the groceries in\". It doesn't explicitly say \"close the door\". I will aim for the food being inside.\n- The food is `food_food`.\n- The container is `freezer`.\n\nGoal states:\n- `food_food` should be `INSIDE` `freezer`.\n- `freezer` should be `OPEN` (since the instruction is to open it and put things in, leaving it open is a direct consequence, though closing it is also common. I'll stick to the minimal necessary state change for the \"put in\" action, which is the food being inside. However, to *perform* the action, it must be open. If the goal is just the final state, `INSIDE` is the key. Let's look at similar examples. Often, the container is left open. Let's assume `OPEN` for the freezer is part of the immediate state after the action described).\n\nWait, the character is in `home_office`. The food is in `dining_room`. The freezer is in `dining_room`.\nThe task is \"I leave the bags... near the fridge, open the door and put the groceries in\".\nThis implies the character *is* the one doing the action.\nThe goal is the state of the world after the task.\n1. `food_food` is `INSIDE` `freezer`.\n2. `freezer` is `OPEN` (as per \"open the door\").\n\nLet's check if there are other constraints.\nThe food is `eatable`, `cuttable`, `grabbable`, `movable`.\nThe freezer is `containers`, `can_open`, `has_switch`, `has_plug`.\n\nSo, the node goals are:\n- `food_food`: `INSIDE` (relation to freezer, but state is usually just the object's state? No, the format is `{\"name\": \"<object>\", \"state\": \"<STATE>\"}`. `INSIDE` is a relation. The states listed are `CLOSED, LYING, ON, OPEN, PLUGGED_IN, SITTING`. `INSIDE` is not a state for an object in isolation, it's a relation.\nAh, looking at the schema:\n`node_goals`: `{\"name\": \"<object>\", \"state\": \"<STATE>\"}`. States: `CLOSED, LYING, ON, OPEN, PLUGGED_IN, SITTING`.\n`edge_goals`: `{\"from\": \"<object>\", \"relation\": \"<RELATION>\", \"to\": \"<object>\"}`. Relations: `CLOSE, FACING, HOLDS_LH, HOLDS_RH, INSIDE, ON`.\n\nSo, for `food_food` being inside the freezer, this is an `edge_goal` with relation `INSIDE`.\nFor the freezer being open, this is a `node_goal` with state `OPEN`.\n\nAre there any other goals?\nThe character needs to be in the room? The task description says \"I leave the bags...\". It doesn't explicitly state the character's final location, but implicitly they are there. However, usually, we only specify the goals related to the objects mentioned in the manipulation task unless specified otherwise. The primary goal is the food in the freezer.\n\nLet's verify the \"open the door\" part.\nIf I just say `food_food` is `INSIDE` `freezer`, does that imply the freezer is open? Not necessarily. But the instruction says \"open the door AND put...\". So the freezer should be `OPEN`.\n\nSo:\n1. `edge_goals`: `{\"from\": \"food_food\", \"relation\": \"INSIDE\", \"to\": \"freezer\"}`\n2. `node_goals`: `{\"name\": \"freezer\", \"state\": \"OPEN\"}`\n\nIs there anything else?\nThe food was \"near the fridge\". Now it's inside.\nThe character is in `home_office`. Should the character be in `dining_room`? The task is \"I...\". It's a first-person command. The robot is planning for the character. The character needs to move to `dining_room` to execute. But is that a *goal*? The goal is the result of the task. The result is the food in the freezer. The character's location is a precondition for the action, not necessarily the final state goal unless the task implies \"go to the kitchen and...\". Here it says \"I leave the bags...\". It assumes the character is already there or moves there. I will focus on the object states.\n\nOne detail: `food_food` is the object name. `freezer` is the object name.\n\nFinal check:\n- `food_food` inside `freezer`.\n- `freezer` open.\n\n```json\n{\n  \"node_goals\": [\n    {\n      \"name\": \"freezer\",\n      \"state\": \"OPEN\"\n    }\n  ],\n  \"edge_goals\": [\n    {\n      \"from\": \"food_food\",\n      \"relation\": \"INSIDE\",\n      \"to\": \"freezer\"\n    }\n  ],\n  \"action_goals\": []\n}\n```"
+}

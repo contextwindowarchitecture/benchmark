@@ -1,0 +1,43 @@
+{
+  "format": "cwa-bench-d6/model-cache-entry/v1",
+  "key": "626dc5dc9769b4a00a6f23aa0a4575b926d588b5b74060411bcbd188ff93af71",
+  "material": {
+    "kind": "chat",
+    "request_sha256": "8407b7d40d2f62764538719376f1bf13a58b01073a1c89832fab5a79c9aa5c03",
+    "sample": 0
+  },
+  "provenance": {
+    "at": "2026-12-08T18:43:45Z",
+    "cached_tokens": 0,
+    "endpoint_host": "127.0.0.1:8000",
+    "finish_reason": "stop",
+    "latency_ms": 38386.975,
+    "model": "qwen3.6-35b-a3b-fp8",
+    "params": {
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "frequency_penalty": 0.0,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "top_k": -1,
+        "top_p": 1.0
+      },
+      "max_tokens": 4096,
+      "seed": 7,
+      "temperature": 0
+    },
+    "payload_sha256": "a7b835b5b650fb9aa0d2660f932f3bc20863d8eb3b14df0c7dd2625ecb8f9eb6",
+    "response_id": "chatcmpl-8862681562912a8b",
+    "response_model": "qwen3.6-35b-a3b-fp8",
+    "sample": 0,
+    "usage": {
+      "completion_tokens": 1042,
+      "prompt_tokens": 1033,
+      "total_tokens": 2075
+    }
+  },
+  "text": "To sort the groceries into the fridge and the cabinet based on common sense, we need to categorize the items:\n\n1.  **Refrigerator Items (Perishables, Dairy, Meat, Produce):**\n    *   `milk.n.01_1` (Dairy)\n    *   `meat.n.01_1` (Meat)\n    *   `cheese.n.01_1` (Dairy)\n    *   `yogurt.n.01_1` (Dairy)\n    *   `carrot.n.03_1`, `carrot.n.03_2`, `carrot.n.03_3` (Produce)\n    *   `broccoli.n.02_1` (Produce)\n    *   `apple.n.01_1`, `apple.n.01_2` (Produce)\n    *   `orange.n.01_1`, `orange.n.01_2`, `orange.n.01_3` (Produce)\n\n2.  **Cabinet Items (Non-perishables, Dry Goods):**\n    *   `bread.n.01_1` (Bakery/Dry)\n    *   `flour.n.01_1` (Dry Good)\n    *   `soup.n.01_1` (Canned/Pantry item)\n\n**Grouping Strategy:**\n*   **Fridge:** Group dairy/meat together, and produce together.\n*   **Cabinet:** Group dry goods together.\n\n**Plan:**\n1.  Move `milk.n.01_1`, `meat.n.01_1`, `cheese.n.01_1`, `yogurt.n.01_1` into `electric_refrigerator.n.01_1`.\n2.  Move `carrot.n.03_1`, `carrot.n.03_2`, `carrot.n.03_3`, `broccoli.n.02_1`, `apple.n.01_1`, `apple.n.01_2`, `orange.n.01_1`, `orange.n.01_2`, `orange.n.01_3` into `electric_refrigerator.n.01_1`.\n3.  Move `bread.n.01_1`, `flour.n.01_1`, `soup.n.01_1` into `cabinet.n.01_1`.\n\nThe goal is to define the final state where these items are inside the correct containers. The \"next to each other\" constraint is implicitly satisfied by placing them inside the same container, which groups them.\n\n```json\n{\n  \"node_goals\": [],\n  \"edge_goals\": [\n    [\"inside\", \"milk.n.01_1\", \"electric_refrigerator.n.01_1\"],\n    [\"inside\", \"meat.n.01_1\", \"electric_refrigerator.n.01_1\"],\n    [\"inside\", \"cheese.n.01_1\", \"electric_refrigerator.n.01_1\"],\n    [\"inside\", \"yogurt.n.01_1\", \"electric_refrigerator.n.01_1\"],\n    [\"inside\", \"carrot.n.03_1\", \"electric_refrigerator.n.01_1\"],\n    [\"inside\", \"carrot.n.03_2\", \"electric_refrigerator.n.01_1\"],\n    [\"inside\", \"carrot.n.03_3\", \"electric_refrigerator.n.01_1\"],\n    [\"inside\", \"broccoli.n.02_1\", \"electric_refrigerator.n.01_1\"],\n    [\"inside\", \"apple.n.01_1\", \"electric_refrigerator.n.01_1\"],\n    [\"inside\", \"apple.n.01_2\", \"electric_refrigerator.n.01_1\"],\n    [\"inside\", \"orange.n.01_1\", \"electric_refrigerator.n.01_1\"],\n    [\"inside\", \"orange.n.01_2\", \"electric_refrigerator.n.01_1\"],\n    [\"inside\", \"orange.n.01_3\", \"electric_refrigerator.n.01_1\"],\n    [\"inside\", \"bread.n.01_1\", \"cabinet.n.01_1\"],\n    [\"inside\", \"flour.n.01_1\", \"cabinet.n.01_1\"],\n    [\"inside\", \"soup.n.01_1\", \"cabinet.n.01_1\"]\n  ]\n}\n```"
+}

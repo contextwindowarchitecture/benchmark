@@ -1,0 +1,43 @@
+{
+  "format": "cwa-bench-d6/model-cache-entry/v1",
+  "key": "2e27d146eb63c9ba771ab12a5a1536d6ff3015b545f846783ba9a8cd8293a035",
+  "material": {
+    "kind": "chat",
+    "request_sha256": "a9646362c1cb0e7f042c360e62a4d84da068ba34999fde9ad66c015dbcf6a637",
+    "sample": 0
+  },
+  "provenance": {
+    "at": "2026-12-08T18:38:57Z",
+    "cached_tokens": 0,
+    "endpoint_host": "127.0.0.1:8000",
+    "finish_reason": "stop",
+    "latency_ms": 31811.249,
+    "model": "qwen3.6-35b-a3b-fp8",
+    "params": {
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "frequency_penalty": 0.0,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "top_k": -1,
+        "top_p": 1.0
+      },
+      "max_tokens": 4096,
+      "seed": 7,
+      "temperature": 0
+    },
+    "payload_sha256": "c3c2d4d7f319c8511e13bfca9327243b3ab495ab1d4302ebad2278ca70255d1c",
+    "response_id": "chatcmpl-951764cfba4a9089",
+    "response_model": "qwen3.6-35b-a3b-fp8",
+    "sample": 0,
+    "usage": {
+      "completion_tokens": 912,
+      "prompt_tokens": 458,
+      "total_tokens": 1370
+    }
+  },
+  "text": "The user wants to drink from a water glass.\nCurrent state:\n- Character is in the bathroom.\n- Freezer (which contains the water_glass) is in the dining_room.\n- Freezer is closed.\n- Water glass is inside the freezer.\n\nPlan:\n1. Move to the dining_room.\n2. Open the freezer.\n3. Grab the water_glass from the freezer.\n4. Drink from the water_glass.\n\nGoal states:\n- The character should be holding the water_glass (HOLDS_LH or HOLDS_RH).\n- The action is DRINK.\n\nLet's refine the node_goals and edge_goals.\n- The character needs to be in the dining_room (implied by being able to interact, but usually location changes are handled by actions, not static goals unless specified. However, the prompt asks for conditions that must hold *once the task is complete*. Being in the dining_room is necessary to interact, but the final state is drinking. Let's focus on the interaction objects).\n- The freezer needs to be OPEN.\n- The character needs to HOLD the water_glass.\n- The action is DRINK.\n\nWait, the prompt says \"State the goal: the conditions that must hold once the task is complete\".\nOnce the task is complete:\n- The character has drunk from the water glass.\n- The freezer is likely still open (unless closing is part of the task, which it isn't explicitly).\n- The water glass is in the character's hand.\n\nLet's look at the available actions: DRINK, GRAB, LOOKAT, POUR, PUSH, READ, RINSE, SCRUB, SLEEP, SWITCHOFF, TOUCH, TYPE, WASH, WATCH, WIPE.\nThe task is \"drink from water glass\".\nSo `action_goals` should include `DRINK`.\n\nFor `node_goals`:\n- `water_glass`: The state should reflect that it is being held or has been drunk from. Since \"DRINK\" is an action, the state of the glass might just be `ON` (if placed) or held. But the character is holding it. The relation `HOLDS_LH` or `HOLDS_RH` is an edge goal.\n- `freezer`: It was closed, now it must be `OPEN`.\n\nFor `edge_goals`:\n- `character` -> `HOLDS_LH` (or RH) -> `water_glass`.\n\nLet's check the objects.\nObjects: character, freezer, bathroom, dining_room, water_glass.\n\nGoal:\n1. Freezer is OPEN.\n2. Character HOLDS_LH water_glass.\n3. Action: DRINK.\n\nIs there a need to specify the character's location? The task starts with \"walk to kitchen\" (dining_room in this case). The final state doesn't strictly require the character to be in the dining_room if they are just holding the glass, but practically they are. However, usually, location is not a \"state\" in the same way as OPEN/CLOSED unless specified. The prompt asks for \"conditions that must hold\". Being in the dining_room is a condition for the interaction. But often these planners focus on the object states. Let's stick to the object states and relations.\n\nRefined Plan:\n- Node goals:\n  - freezer: OPEN\n- Edge goals:\n  - character HOLDS_LH water_glass\n- Action goals:\n  - DRINK: Drink from the water glass.\n\nOne detail: The water glass is inside the freezer. To grab it, the freezer must be open. To drink, the character must hold it.\n\nFinal JSON construction:\n```json\n{\n  \"node_goals\": [\n    {\n      \"name\": \"freezer\",\n      \"state\": \"OPEN\"\n    }\n  ],\n  \"edge_goals\": [\n    {\n      \"from\": \"character\",\n      \"relation\": \"HOLDS_LH\",\n      \"to\": \"water_glass\"\n    }\n  ],\n  \"action_goals\": [\n    {\n      \"action\": \"DRINK\",\n      \"description\": \"Drink from the water glass.\"\n    }\n  ]\n}\n```"
+}

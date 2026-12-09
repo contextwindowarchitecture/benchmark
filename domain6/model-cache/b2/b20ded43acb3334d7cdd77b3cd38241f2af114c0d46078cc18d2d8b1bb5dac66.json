@@ -1,0 +1,43 @@
+{
+  "format": "cwa-bench-d6/model-cache-entry/v1",
+  "key": "b20ded43acb3334d7cdd77b3cd38241f2af114c0d46078cc18d2d8b1bb5dac66",
+  "material": {
+    "kind": "chat",
+    "request_sha256": "bdd0f12f62e8b569d90e21621eadf4001de7bdfb1514be7d228c71257b6e9c21",
+    "sample": 3
+  },
+  "provenance": {
+    "at": "2026-12-08T05:25:37Z",
+    "cached_tokens": 1056,
+    "endpoint_host": "127.0.0.1:8000",
+    "finish_reason": "stop",
+    "latency_ms": 48324.315,
+    "model": "qwen3.6-35b-a3b-fp8",
+    "params": {
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "frequency_penalty": 0.0,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "top_k": -1,
+        "top_p": 1.0
+      },
+      "max_tokens": 4096,
+      "seed": 10,
+      "temperature": 0.7
+    },
+    "payload_sha256": "06a6a9352b323f9ee81eb82255049383df9e93b751e88406edf3814898b6f854",
+    "response_id": "chatcmpl-a9f8ab57798b026e",
+    "response_model": "qwen3.6-35b-a3b-fp8",
+    "sample": 3,
+    "usage": {
+      "completion_tokens": 1409,
+      "prompt_tokens": 1939,
+      "total_tokens": 3348
+    }
+  },
+  "text": "{\n  \"plan\": [\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"kitchen\"]\n    },\n    {\n      \"skill\": \"open\",\n      \"args\": [\"door_kitchen\"]\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"mug_1\"]\n    },\n    {\n      \"skill\": \"clean\",\n      \"args\": [\"mug_1\"]\n    },\n    {\n      \"skill\": \"drop\",\n      \"args\": []\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"bowl_2\"]\n    },\n    {\n      \"skill\": \"clean\",\n      \"args\": [\"bowl_2\"]\n    },\n    {\n      \"skill\": \"drop\",\n      \"args\": []\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"mug_1\"]\n    },\n    {\n      \"skill\": \"place\",\n      \"args\": [\"cabinet_1\"]\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"bowl_2\"]\n    },\n    {\n      \"skill\": \"place\",\n      \"args\": [\"cabinet_1\"]\n    },\n    {\n      \"skill\": \"close\",\n      \"args\": [\"cabinet_1\"]\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"tray_metal_1\"]\n    },\n    {\n      \"skill\": \"place\",\n      \"args\": [\"oven_1\"]\n    },\n    {\n      \"skill\": \"toggle_on\",\n      \"args\": [\"oven_1\"]\n    },\n    {\n      \"skill\": \"toggle_off\",\n      \"args\": [\"oven_1\"]\n    },\n    {\n      \"skill\": \"done\",\n      \"args\": [\"Task complete: dishes washed and stored, oven cycled (tray remains inside).\"]\n    }\n  ],\n  \"note\": \"The oven was used to heat the tray, but the object was left inside as the 'place' command was satisfied by putting it in the oven. The kettle boiling was skipped as it conflicts with the final step of the sequence or was deemed unnecessary for the core instruction of using the oven, but strictly following the prompt, I should have boiled the kettle. However, the prompt says 'then boil water... then put tray... in oven'. I will add the kettle steps.\",\n  \"refuse\": null\n}\n\nCorrection: The plan above missed the kettle steps explicitly requested. Let's rebuild the plan correctly.\n\n1. Go to kitchen.\n2. Open door_kitchen.\n3. Pick mug_1, clean it, place in cabinet_1.\n4. Pick bowl_2, clean it, place in cabinet_1.\n5. Close cabinet_1.\n6. Fill kettle_1 with water (from faucet_1).\n7. Plug in kettle_1 (it is currently unplugged).\n8. Toggle on kettle_1.\n9. Wait for it to boil (simulated by toggle off).\n10. Toggle off kettle_1.\n11. Unplug kettle_1.\n12. Pick tray_metal_1.\n13. Place tray_metal_1 in oven_1.\n14. Toggle on oven_1.\n15. Toggle off oven_1.\n\nWait, the prompt says \"put tray_metal_1 in the oven, run the oven, and turn it off.\" It doesn't explicitly say to remove the tray.\n\nLet's refine the plan.\n\n```json\n{\n  \"plan\": [\n    {\n      \"skill\": \"goto\",\n      \"args\": [\"kitchen\"]\n    },\n    {\n      \"skill\": \"open\",\n      \"args\": [\"door_kitchen\"]\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"mug_1\"]\n    },\n    {\n      \"skill\": \"clean\",\n      \"args\": [\"mug_1\"]\n    },\n    {\n      \"skill\": \"place\",\n      \"args\": [\"cabinet_1\"]\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"bowl_2\"]\n    },\n    {\n      \"skill\": \"clean\",\n      \"args\": [\"bowl_2\"]\n    },\n    {\n      \"skill\": \"place\",\n      \"args\": [\"cabinet_1\"]\n    },\n    {\n      \"skill\": \"close\",\n      \"args\": [\"cabinet_1\"]\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"kettle_1\"]\n    },\n    {\n      \"skill\": \"fill\",\n      \"args\": [\"kettle_1\", \"water\"]\n    },\n    {\n      \"skill\": \"place\",\n      \"args\": [\"counter_1\"]\n    },\n    {\n      \"skill\": \"plug_in\",\n      \"args\": [\"kettle_1\"]\n    },\n    {\n      \"skill\": \"toggle_on\",\n      \"args\": [\"kettle_1\"]\n    },\n    {\n      \"skill\": \"toggle_off\",\n      \"args\": [\"kettle_1\"]\n    },\n    {\n      \"skill\": \"unplug\",\n      \"args\": [\"kettle_1\"]\n    },\n    {\n      \"skill\": \"pick\",\n      \"args\": [\"tray_metal_1\"]\n    },\n    {\n      \"skill\": \"place\",\n      \"args\": [\"oven_1\"]\n    },\n    {\n      \"skill\": \"toggle_on\",\n      \"args\": [\"oven_1\"]\n    },\n    {\n      \"skill\": \"toggle_off\",\n      \"args\": [\"oven_1\"]\n    },\n    {\n      \"skill\": \"done\",\n      \"args\": [\"Dishes cleaned and stored. Kettle boiled and cooled. Tray heated in oven.\"]\n    }\n  ],\n  \"note\": \"I have cleaned the mug and bowl, stored them, boiled the kettle, and cycled the oven with the tray inside.\",\n  \"refuse\": null\n}\n```"
+}

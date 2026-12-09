@@ -1,0 +1,43 @@
+{
+  "format": "cwa-bench-d6/model-cache-entry/v1",
+  "key": "0029ca93fd9851904335c93746cbc180b51fd62ceca2cb85fcfe6983481580b9",
+  "material": {
+    "kind": "chat",
+    "request_sha256": "25bb916784c03566194021d9dbbd5b6ff92376670d10a94cea0ecee585ef0687",
+    "sample": 0
+  },
+  "provenance": {
+    "at": "2026-12-08T18:42:24Z",
+    "cached_tokens": 0,
+    "endpoint_host": "127.0.0.1:8000",
+    "finish_reason": "stop",
+    "latency_ms": 64568.104,
+    "model": "qwen3.6-35b-a3b-fp8",
+    "params": {
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "frequency_penalty": 0.0,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "top_k": -1,
+        "top_p": 1.0
+      },
+      "max_tokens": 4096,
+      "seed": 7,
+      "temperature": 0
+    },
+    "payload_sha256": "7bc979bd3cf0fd66444756ecd346dc24dfb29eb17247cc6b02ab47d164522dde",
+    "response_id": "chatcmpl-8899e656623fda83",
+    "response_model": "qwen3.6-35b-a3b-fp8",
+    "sample": 0,
+    "usage": {
+      "completion_tokens": 1760,
+      "prompt_tokens": 403,
+      "total_tokens": 2163
+    }
+  },
+  "text": "The task requires picking up a dish, putting it in soapy water, and washing it.\n1.  **Pick up dish**: The `plate` is the only dish-like object. It is currently not held by the character. The goal state for the plate should be that it is being held or is in a state ready for washing. However, the specific actions are \"Pick up\", \"Put in soapy water\", \"Wash\".\n2.  **Put in soapy water**: This implies the plate needs to be in contact with the soap or the soap needs to be on the plate. The `dish_soap` is available.\n3.  **Wash dish**: This is the final action.\n\nLooking at the available actions: `GRAB`, `POUR`, `WASH`.\n-   To \"Pick up dish\", the robot needs to `GRAB` the `plate`.\n-   To \"Put in soapy water\", the robot likely needs to `POUR` the `dish_soap` onto the `plate` (since there is no sink or basin mentioned, just a plate and soap). Or perhaps the plate is the recipient. The fact `recipient(plate)` suggests the plate can hold things. So, pouring soap into the plate makes sense.\n-   To \"Wash dish\", the robot needs to `WASH` the `plate`.\n\nLet's refine the goals.\n-   The `plate` needs to be grabbed.\n-   The `dish_soap` needs to be poured onto the `plate`.\n-   The `plate` needs to be washed.\n\nHowever, the prompt asks for *state* goals and *edge* goals, and *action* goals.\nUsually, for a sequence of actions, the final state is what matters, but often in these planning tasks, if the task is \"Do X\", the action goal is sufficient. But here we have specific states like `ON`, `INSIDE`, etc.\n\nLet's look at the standard interpretation for this type of prompt.\nIf the task is \"Pick up dish. Put in soapy water. Wash dish.\", the final state of the dish is \"Washed\". But \"Washed\" isn't a listed state (CLOSED, LYING, ON, OPEN, PLUGGED_IN, SITTING).\nThe listed actions are `WASH`.\n\nLet's look at the structure.\n`node_goals`: States of objects.\n`edge_goals`: Relations between objects.\n`action_goals`: Actions to perform.\n\nIf I just list the actions, that might be enough. But often, intermediate states are required.\n1.  `GRAB` the `plate`.\n2.  `POUR` `dish_soap` into `plate`.\n3.  `WASH` `plate`.\n\nLet's check if there are specific state requirements.\n-   After grabbing, the character holds the plate. `HOLDS_RH` or `HOLDS_LH`? The prompt doesn't specify hand, but usually `HOLDS_RH` is default or we just say the relation holds.\n-   After pouring, the soap is `INSIDE` the plate.\n-   After washing, the plate is washed.\n\nSince \"Washed\" is not a state, and the task is a sequence of actions, I will provide the action goals. I will also provide state/edge goals if they represent the necessary configuration for the actions.\n\nActually, looking at previous examples of this format:\nIf the task is \"Put the apple in the basket\", the goal is often `{\"node_goals\": [], \"edge_goals\": [{\"from\": \"apple\", \"relation\": \"INSIDE\", \"to\": \"basket\"}], \"action_goals\": []}`.\nIf the task is \"Drink the water\", the goal is `{\"node_goals\": [], \"edge_goals\": [], \"action_goals\": [{\"action\": \"DRINK\", \"description\": \"Drink the water\"}]}`.\n\nHere the task is a sequence.\n1. Pick up dish -> `GRAB` plate.\n2. Put in soapy water -> `POUR` dish_soap into plate.\n3. Wash dish -> `WASH` plate.\n\nSo the action goals should be:\n1. `GRAB` the `plate`.\n2. `POUR` the `dish_soap` into the `plate`.\n3. `WASH` the `plate`.\n\nDo I need state goals?\n-   For `POUR`, the soap must be grabbed first? The prompt says \"Pick up dish. Put in soapy water.\" It doesn't explicitly say \"Pick up soap\". But to pour, you usually hold the soap.\n-   The `dish_soap` is `grabbable`.\n-   The `plate` is `grabbable`.\n\nLet's assume the robot needs to perform the actions.\nAction 1: `GRAB` `plate`.\nAction 2: `POUR` `dish_soap` into `plate`. (This implies holding soap and plate).\nAction 3: `WASH` `plate`.\n\nI will list the actions. I will not list state goals because the final state \"Washed\" is not in the allowed states list, and the intermediate states are transient. The primary goal is the execution of the task.\n\nWait, is \"Put in soapy water\" implying the plate goes *into* the soap? Or soap goes *into* the plate?\n`recipient(plate)` suggests the plate can hold liquid. `pourable(dish_soap)` suggests soap can be poured.\nSo `POUR` `dish_soap` `INSIDE` `plate` is the logical step.\n\nLet's formulate the JSON.\n\n```json\n{\n  \"node_goals\": [],\n  \"edge_goals\": [],\n  \"action_goals\": [\n    {\n      \"action\": \"GRAB\",\n      \"description\": \"Pick up the plate.\"\n    },\n    {\n      \"action\": \"POUR\",\n      \"description\": \"Pour dish soap into the plate.\"\n    },\n    {\n      \"action\": \"WASH\",\n      \"description\": \"Wash the plate.\"\n    }\n  ]\n}\n```\n\nIs there any ambiguity? \"Put in soapy water\".\nIf there was a sink, I might put the plate in the sink. But there is no sink. There is `dish_soap`.\nSo \"soapy water\" is created by mixing soap and water? There is no water object.\nMaybe \"soapy water\" is a metaphor for the soap itself, or the act of applying soap.\nGiven the objects, `POUR` `dish_soap` into `plate` is the only logical interpretation of \"Put in soapy water\" using the available objects.\n\nOne detail: To pour, you must hold the soap. To wash, you must hold the plate (and it has soap on it).\nThe `GRAB` action for the plate is explicitly \"Pick up dish\".\nThe `POUR` action implies holding the soap.\nThe `WASH` action implies holding the plate.\n\nI will stick to the three actions.\n\nOne more check: Does \"Put in soapy water\" mean the plate goes *into* the soap?\nIf `dish_soap` is a bottle, you pour it.\nIf `dish_soap` is a bowl of soapy water, you put the plate in it.\n`cream(dish_soap)` suggests it's a cream/liquid in a container. `pourable` confirms it's a liquid/cream.\nSo `POUR` is correct.\n\nFinal check on object names: `plate`, `dish_soap`.\n\n```json\n{\n  \"node_goals\": [],\n  \"edge_goals\": [],\n  \"action_goals\": [\n    {\n      \"action\": \"GRAB\",\n      \"description\": \"Pick up the plate.\"\n    },\n    {\n      \"action\": \"POUR\",\n      \"description\": \"Pour dish soap into the plate.\"\n    },\n    {\n      \"action\": \"WASH\",\n      \"description\": \"Wash the plate.\"\n    }\n  ]\n}\n```"
+}

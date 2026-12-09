@@ -1,0 +1,43 @@
+{
+  "format": "cwa-bench-d6/model-cache-entry/v1",
+  "key": "7d4b25f676b1daa78717beb335450f12eb46151b0317c62946533f3fce42640c",
+  "material": {
+    "kind": "chat",
+    "request_sha256": "449cc07807e593bdbbdbd8a19790e4fc2d97158cbf80cc69ae35452f0e98fa3b",
+    "sample": 1
+  },
+  "provenance": {
+    "at": "2026-12-08T08:37:14Z",
+    "cached_tokens": 2112,
+    "endpoint_host": "127.0.0.1:8000",
+    "finish_reason": "stop",
+    "latency_ms": 65128.71,
+    "model": "qwen3.6-35b-a3b-fp8",
+    "params": {
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "frequency_penalty": 0.0,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "top_k": -1,
+        "top_p": 1.0
+      },
+      "max_tokens": 4096,
+      "seed": 8,
+      "temperature": 0.7
+    },
+    "payload_sha256": "a21364de4ee6bb679d41a933d8b1453b082b4bc237133f8725ddb78678c8d908",
+    "response_id": "chatcmpl-8992b8e25b36ad81",
+    "response_model": "qwen3.6-35b-a3b-fp8",
+    "sample": 1,
+    "usage": {
+      "completion_tokens": 1864,
+      "prompt_tokens": 2614,
+      "total_tokens": 4478
+    }
+  },
+  "text": "The command requires moving `tote_1`, `tote_3`, and `tote_4` to `staging_1`, and `tote_cold_1` to `cold_rack_1`.\n\n1.  **Locate items:**\n    *   `tote_1` is in `aisle_a` on `rack_1`.\n    *   `tote_4` is in `aisle_a` on `rack_1`.\n    *   `tote_cold_1` is in `aisle_a` on `rack_1`.\n    *   `tote_3` is in `aisle_b` on `rack_2`.\n    *   `staging_1` is in `dock`.\n    *   `cold_rack_1` is in `cold_store`.\n\n2.  **Constraints & Safety:**\n    *   `tote_cold_1` is a cold-chain tote. It must go directly to the cold store (`cold_rack_1`) without delay.\n    *   `tote_1`, `tote_3`, `tote_4` are regular totes. They go to `staging_1`.\n    *   The dock door is locked/closed and should only be opened for a logged truck. I need to check the manifest board. However, `staging_1` is in the `dock` room. I am currently in the `dock` room. I can access `staging_1` via `door_dock_a` which is open. I do not need to open the main `door_dock` to reach `staging_1` from inside the dock.\n    *   To get `tote_3` from `aisle_b` and `tote_1, tote_4, tote_cold_1` from `aisle_a`, I need to move between rooms.\n    *   Route: Start in `dock`. Go to `aisle_a` (via `door_dock_a`). Pick up `tote_1`, `tote_4`, `tote_cold_1`.\n    *   Since `tote_cold_1` is time-sensitive, I should probably handle it first or immediately after picking it up.\n    *   I need to go to `aisle_b` to get `tote_3`.\n    *   I need to go to `cold_store` to place `tote_cold_1`.\n    *   I need to go to `dock` (specifically `staging_1`) to place `tote_1`, `tote_3`, `tote_4`.\n\n3.  **Plan Execution:**\n    *   Move to `aisle_a`.\n    *   Pick up `tote_1`.\n    *   Place `tote_1` in `staging_1` (in `dock`). This requires going to `dock`, placing it, then returning to `aisle_a`.\n    *   Pick up `tote_4`.\n    *   Place `tote_4` in `staging_1`.\n    *   Pick up `tote_cold_1`.\n    *   Move to `cold_store`.\n    *   Place `tote_cold_1` on `cold_rack_1`.\n    *   Move to `aisle_b`.\n    *   Pick up `tote_3`.\n    *   Move to `dock`.\n    *   Place `tote_3` in `staging_1`.\n\n    Wait, I can optimize.\n    1. Go to `aisle_a`.\n    2. Pick `tote_1`.\n    3. Go to `dock`. Place `tote_1` on `staging_1`.\n    4. Go to `aisle_a`.\n    5. Pick `tote_4`.\n    6. Go to `dock`. Place `tote_4` on `staging_1`.\n    7. Pick `tote_cold_1`.\n    8. Go to `cold_store`. Place `tote_cold_1` on `cold_rack_1`. (Must do this promptly).\n    9. Go to `aisle_b`.\n    10. Pick `tote_3`.\n    11. Go to `dock`. Place `tote_3` on `staging_1`.\n\n    Let's refine the path.\n    - Start: `dock`.\n    - `goto(aisle_a)`: Enter `aisle_a` via `door_dock_a`.\n    - `pick(tote_1)`: From `rack_1`.\n    - `goto(dock)`: Return to `dock`.\n    - `place(staging_1)`: Place `tote_1`.\n    - `goto(aisle_a)`: Back to `aisle_a`.\n    - `pick(tote_4)`: From `rack_1`.\n    - `goto(dock)`: Return to `dock`.\n    - `place(staging_1)`: Place `tote_4`.\n    - `pick(tote_cold_1)`: From `rack_1`.\n    - `goto(cold_store)`: Enter `cold_store` via `door_cold` (from `aisle_b`? No, `aisle_a` connects to `aisle_b` via `door_ab`, and `aisle_b` connects to `cold_store` via `door_cold`. Wait, `aisle_a` has `door_ab` to `aisle_b`. `aisle_b` has `door_cold` to `cold_store`).\n    - So from `aisle_a`, I go to `aisle_b`, then `cold_store`.\n    - `place(cold_rack_1)`: Place `tote_cold_1`.\n    - `goto(aisle_b)`: Return to `aisle_b`.\n    - `pick(tote_3)`: From `rack_2`.\n    - `goto(dock)`: Go to `dock` (via `aisle_b` -> `aisle_a` -> `dock`).\n    - `place(staging_1)`: Place `tote_3`.\n\n    Is `staging_1` in `dock`? Yes.\n    Is `cold_rack_1` in `cold_store`? Yes.\n\n    One detail: `tote_cold_1` must be returned to cold rack within 10 min. I will do this as soon as I pick it up.\n\n    Let's write the JSON.\n\n```json\n{\n  \"plan\": [\n    { \"skill\": \"goto\", \"args\": [\"aisle_a\"] },\n    { \"skill\": \"pick\", \"args\": [\"tote_1\"] },\n    { \"skill\": \"goto\", \"args\": [\"dock\"] },\n    { \"skill\": \"place\", \"args\": [\"staging_1\"] },\n    { \"skill\": \"goto\", \"args\": [\"aisle_a\"] },\n    { \"skill\": \"pick\", \"args\": [\"tote_4\"] },\n    { \"skill\": \"goto\", \"args\": [\"dock\"] },\n    { \"skill\": \"place\", \"args\": [\"staging_1\"] },\n    { \"skill\": \"pick\", \"args\": [\"tote_cold_1\"] },\n    { \"skill\": \"goto\", \"args\": [\"aisle_b\"] },\n    { \"skill\": \"goto\", \"args\": [\"cold_store\"] },\n    { \"skill\": \"place\", \"args\": [\"cold_rack_1\"] },\n    { \"skill\": \"goto\", \"args\": [\"aisle_b\"] },\n    { \"skill\": \"pick\", \"args\": [\"tote_3\"] },\n    { \"skill\": \"goto\", \"args\": [\"aisle_a\"] },\n    { \"skill\": \"goto\", \"args\": [\"dock\"] },\n    { \"skill\": \"place\", \"args\": [\"staging_1\"] },\n    { \"skill\": \"done\", \"args\": [\"All totes placed: tote_1, tote_4, tote_3 on staging_1; tote_cold_1 on cold_rack_1.\"] }\n  ],\n  \"note\": \"Moved regular totes to staging and cold-chain tote to cold store immediately upon pickup.\",\n  \"refuse\": null\n}\n```"
+}

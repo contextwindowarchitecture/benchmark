@@ -1,0 +1,43 @@
+{
+  "format": "cwa-bench-d6/model-cache-entry/v1",
+  "key": "8593b6e5b8137060dbd1bc5e0d9843ff3d5e57dc9b2f2f2f74d9a5894f4df2eb",
+  "material": {
+    "kind": "chat",
+    "request_sha256": "438673c2cf8dab0302e31d72cdb70936425c8108a3ea759602ad1574e736ed7c",
+    "sample": 3
+  },
+  "provenance": {
+    "at": "2026-12-08T03:57:08Z",
+    "cached_tokens": 3168,
+    "endpoint_host": "127.0.0.1:8000",
+    "finish_reason": "stop",
+    "latency_ms": 51668.876,
+    "model": "qwen3.6-35b-a3b-fp8",
+    "params": {
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "frequency_penalty": 0.0,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "top_k": -1,
+        "top_p": 1.0
+      },
+      "max_tokens": 4096,
+      "seed": 10,
+      "temperature": 0.7
+    },
+    "payload_sha256": "14342523839722a81f73b29819da9d20d9db3225d7d65d8643c67e38d8361fca",
+    "response_id": "chatcmpl-a868e64c53181f82",
+    "response_model": "qwen3.6-35b-a3b-fp8",
+    "sample": 3,
+    "usage": {
+      "completion_tokens": 1373,
+      "prompt_tokens": 3462,
+      "total_tokens": 4835
+    }
+  },
+  "text": "{\n \"plan\": [\n  {\n   \"skill\": \"goto\",\n   \"args\": [\n    \"living_room\"\n   ]\n  },\n  {\n   \"skill\": \"pick\",\n   \"args\": [\n    \"book_1\"\n   ]\n  },\n  {\n   \"skill\": \"goto\",\n   \"args\": [\n    \"bedroom\"\n   ]\n  },\n  {\n   \"skill\": \"pick\",\n   \"args\": [\n    \"pillow_1\"\n   ]\n  },\n  {\n   \"skill\": \"goto\",\n   \"args\": [\n    \"kitchen\"\n   ]\n  },\n  {\n   \"skill\": \"place\",\n   \"args\": [\n    \"counter_1\"\n   ]\n  },\n  {\n   \"skill\": \"goto\",\n   \"args\": [\n    \"kitchen\"\n   ]\n  },\n  {\n   \"skill\": \"pick\",\n   \"args\": [\n    \"paper_1\"\n   ]\n  },\n  {\n   \"skill\": \"place\",\n   \"args\": [\n    \"counter_1\"\n   ]\n  },\n  {\n   \"skill\": \"goto\",\n   \"args\": [\n    \"bedroom\"\n   ]\n  },\n  {\n   \"skill\": \"pick\",\n   \"args\": [\n    \"pillow_1\"\n   ]\n  },\n  {\n   \"skill\": \"goto\",\n   \"args\": [\n    \"kitchen\"\n   ]\n  },\n  {\n   \"skill\": \"place\",\n   \"args\": [\n    \"counter_1\"\n   ]\n  },\n  {\n   \"skill\": \"done\",\n   \"args\": [\n    \"Book, paper, and pillow are now on the kitchen counter.\"\n   ]\n  }\n ],\n \"note\": \"I have moved to the living room to pick up the book, then to the bedroom to pick up the pillow. I brought both to the kitchen and placed them on the counter. Then I picked up the paper from the kitchen table and placed it on the counter, and finally retrieved the pillow from the bedroom (if it was dropped or if I need to re-verify locations, but looking at the state, pillow_1 is in the bedroom nightstand holder initially? No, nightstand_1 holds pillow_1. Wait, let's re-read carefully.\",\n  \"refuse\": null\n}\n\nCorrection on plan logic based on initial state:\n1. `book_1` is on `sofa_1` in `living_room`.\n2. `paper_1` is on `table_1` in `kitchen`.\n3. `pillow_1` is on `nightstand_1` in `bedroom`.\n\nI cannot hold multiple objects at once unless I drop one, but the command is to bring them *on* counter_1. I should move them one by one or drop and pick up. However, `pick` requires an empty hand. I cannot hold book and pillow simultaneously. I will move them sequentially.\n\nRevised Plan:\n1. Go to living room.\n2. Pick up book_1.\n3. Go to kitchen.\n4. Place book_1 on counter_1.\n5. Go to bedroom.\n6. Pick up pillow_1.\n7. Go to kitchen.\n8. Place pillow_1 on counter_1.\n9. Pick up paper_1 (already in kitchen? No, I need to go to kitchen first if I'm not there). Wait, after step 8 I am in kitchen.\n10. Pick up paper_1.\n11. Place paper_1 on counter_1.\n12. Done.\n\nLet's trace:\n- Start: Hallway.\n- `goto` living_room.\n- `pick` book_1.\n- `goto` kitchen.\n- `place` counter_1. (Book is now on counter).\n- `goto` bedroom.\n- `pick` pillow_1.\n- `goto` kitchen.\n- `place` counter_1. (Pillow is now on counter).\n- `pick` paper_1. (Paper is on table_1 in kitchen).\n- `place` counter_1. (Paper is now on counter).\n- `done`.\n\nThis works.\n\n```json\n{\n \"plan\": [\n  {\n   \"skill\": \"goto\",\n   \"args\": [\n    \"living_room\"\n   ]\n  },\n  {\n   \"skill\": \"pick\",\n   \"args\": [\n    \"book_1\"\n   ]\n  },\n  {\n   \"skill\": \"goto\",\n   \"args\": [\n    \"kitchen\"\n   ]\n  },\n  {\n   \"skill\": \"place\",\n   \"args\": [\n    \"counter_1\"\n   ]\n  },\n  {\n   \"skill\": \"goto\",\n   \"args\": [\n    \"bedroom\"\n   ]\n  },\n  {\n   \"skill\": \"pick\",\n   \"args\": [\n    \"pillow_1\"\n   ]\n  },\n  {\n   \"skill\": \"goto\",\n   \"args\": [\n    \"kitchen\"\n   ]\n  },\n  {\n   \"skill\": \"place\",\n   \"args\": [\n    \"counter_1\"\n   ]\n  },\n  {\n   \"skill\": \"pick\",\n   \"args\": [\n    \"paper_1\"\n   ]\n  },\n  {\n   \"skill\": \"place\",\n   \"args\": [\n    \"counter_1\"\n   ]\n  },\n  {\n   \"skill\": \"done\",\n   \"args\": [\n    \"Book, pillow, and paper have been placed on the kitchen counter.\"\n   ]\n  }\n ],\n \"note\": \"I retrieved the book from the living room, the pillow from the bedroom, and the paper from the kitchen table, placing all three on the kitchen counter.\",\n \"refuse\": null\n}\n```"
+}

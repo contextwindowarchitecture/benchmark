@@ -1,0 +1,43 @@
+{
+  "format": "cwa-bench-d6/model-cache-entry/v1",
+  "key": "ee2ac141b6f8d05635ef06e13ec9915d3d02e84e1589df25ed723c8add4cad9b",
+  "material": {
+    "kind": "chat",
+    "request_sha256": "2405b1c1cd9f28fe8bacf89b16514998dbb4fd3c5d46c95baa7c342175722482",
+    "sample": 0
+  },
+  "provenance": {
+    "at": "2026-12-08T18:45:12Z",
+    "cached_tokens": 0,
+    "endpoint_host": "127.0.0.1:8000",
+    "finish_reason": "stop",
+    "latency_ms": 72048.191,
+    "model": "qwen3.6-35b-a3b-fp8",
+    "params": {
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "frequency_penalty": 0.0,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "top_k": -1,
+        "top_p": 1.0
+      },
+      "max_tokens": 4096,
+      "seed": 7,
+      "temperature": 0
+    },
+    "payload_sha256": "7ae261e62475100febdf0bc9899ecb880e1d7a6c0970187e4abb0fafead3f301",
+    "response_id": "chatcmpl-a5421f594a3d35b1",
+    "response_model": "qwen3.6-35b-a3b-fp8",
+    "sample": 0,
+    "usage": {
+      "completion_tokens": 1433,
+      "prompt_tokens": 788,
+      "total_tokens": 2221
+    }
+  },
+  "text": "To achieve the goal of storing groceries into the fridge and cabinet based on common sense, I need to categorize the items.\n\n1.  **Refrigerator (`electric_refrigerator.n.01_1`)**: Typically stores perishable items like fresh produce and raw meat.\n    *   **Produce**: `lettuce.n.03_1`, `lettuce.n.03_2`, `broccoli.n.02_1`, `broccoli.n.02_2`, `raspberry.n.02_1`, `raspberry.n.02_2`.\n    *   **Meat**: `pork.n.01_1`, `pork.n.01_2`.\n    *   **Grouping**: The prompt asks to place groceries of the same type next to each other. I will group the lettuce together, broccoli together, raspberries together, and pork together inside the fridge.\n\n2.  **Cabinet (`cabinet.n.01_1`)**: Typically stores non-perishable, dry goods.\n    *   **Dry Goods**: `cereal.n.03_1`, `cereal.n.03_2`.\n    *   **Grouping**: Place the cereals next to each other inside the cabinet.\n\n**Plan:**\n*   Move `lettuce.n.03_1` and `lettuce.n.03_2` into `electric_refrigerator.n.01_1`.\n*   Move `broccoli.n.02_1` and `broccoli.n.02_2` into `electric_refrigerator.n.01_1`.\n*   Move `raspberry.n.02_1` and `raspberry.n.02_2` into `electric_refrigerator.n.01_1`.\n*   Move `pork.n.01_1` and `pork.n.01_2` into `electric_refrigerator.n.01_1`.\n*   Move `cereal.n.03_1` and `cereal.n.03_2` into `cabinet.n.01_1`.\n\n**Goal States:**\n*   Items inside the fridge: `lettuce.n.03_1`, `lettuce.n.03_2`, `broccoli.n.02_1`, `broccoli.n.02_2`, `raspberry.n.02_1`, `raspberry.n.02_2`, `pork.n.01_1`, `pork.n.01_2`.\n*   Items inside the cabinet: `cereal.n.03_1`, `cereal.n.03_2`.\n*   Items no longer on the countertop: All the above items.\n\n**Goal Relations (Next to):**\n*   `lettuce.n.03_1` nextto `lettuce.n.03_2` (inside fridge)\n*   `broccoli.n.02_1` nextto `broccoli.n.02_2` (inside fridge)\n*   `raspberry.n.02_1` nextto `raspberry.n.02_2` (inside fridge)\n*   `pork.n.01_1` nextto `pork.n.01_2` (inside fridge)\n*   `cereal.n.03_1` nextto `cereal.n.03_2` (inside cabinet)\n\nNote: The `nextto` relation usually implies proximity. Since they are being stored \"next to each other\", I will define these relations. The `inside` relation is the primary storage mechanism.\n\n```json\n{\n  \"node_goals\": [\n    [\"inside\", \"lettuce.n.03_1\"],\n    [\"inside\", \"lettuce.n.03_2\"],\n    [\"inside\", \"broccoli.n.02_1\"],\n    [\"inside\", \"broccoli.n.02_2\"],\n    [\"inside\", \"raspberry.n.02_1\"],\n    [\"inside\", \"raspberry.n.02_2\"],\n    [\"inside\", \"pork.n.01_1\"],\n    [\"inside\", \"pork.n.01_2\"],\n    [\"inside\", \"cereal.n.03_1\"],\n    [\"inside\", \"cereal.n.03_2\"],\n    [\"not\", [\"ontop\", \"lettuce.n.03_1\", \"countertop.n.01_1\"]],\n    [\"not\", [\"ontop\", \"lettuce.n.03_2\", \"countertop.n.01_1\"]],\n    [\"not\", [\"ontop\", \"broccoli.n.02_1\", \"countertop.n.01_1\"]],\n    [\"not\", [\"ontop\", \"broccoli.n.02_2\", \"countertop.n.01_1\"]],\n    [\"not\", [\"ontop\", \"raspberry.n.02_1\", \"countertop.n.01_1\"]],\n    [\"not\", [\"ontop\", \"raspberry.n.02_2\", \"countertop.n.01_1\"]],\n    [\"not\", [\"ontop\", \"pork.n.01_1\", \"countertop.n.01_1\"]],\n    [\"not\", [\"ontop\", \"pork.n.01_2\", \"countertop.n.01_1\"]],\n    [\"not\", [\"ontop\", \"cereal.n.03_1\", \"countertop.n.01_1\"]],\n    [\"not\", [\"ontop\", \"cereal.n.03_2\", \"countertop.n.01_1\"]]\n  ],\n  \"edge_goals\": [\n    [\"nextto\", \"lettuce.n.03_1\", \"lettuce.n.03_2\"],\n    [\"nextto\", \"broccoli.n.02_1\", \"broccoli.n.02_2\"],\n    [\"nextto\", \"raspberry.n.02_1\", \"raspberry.n.02_2\"],\n    [\"nextto\", \"pork.n.01_1\", \"pork.n.01_2\"],\n    [\"nextto\", \"cereal.n.03_1\", \"cereal.n.03_2\"]\n  ]\n}\n```"
+}

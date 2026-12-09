@@ -1,0 +1,43 @@
+{
+  "format": "cwa-bench-d6/model-cache-entry/v1",
+  "key": "3e5cba4559b31c22816a31efc13bd0059c8766b323249ec4290acdeef4749903",
+  "material": {
+    "kind": "chat",
+    "request_sha256": "ce0e358716d2f2c89a81c83e9fde32cc5a69ee4f738c1537374c221ff96c90f8",
+    "sample": 0
+  },
+  "provenance": {
+    "at": "2026-12-08T18:42:39Z",
+    "cached_tokens": 0,
+    "endpoint_host": "127.0.0.1:8000",
+    "finish_reason": "stop",
+    "latency_ms": 25576.353,
+    "model": "qwen3.6-35b-a3b-fp8",
+    "params": {
+      "extra_body": {
+        "chat_template_kwargs": {
+          "enable_thinking": false
+        },
+        "frequency_penalty": 0.0,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+        "repetition_penalty": 1.0,
+        "top_k": -1,
+        "top_p": 1.0
+      },
+      "max_tokens": 4096,
+      "seed": 7,
+      "temperature": 0
+    },
+    "payload_sha256": "6c428c8eba1b785afa24f02eea5ab2d0e4bc1bc6e3b7d0d978f78cd4c58160e5",
+    "response_id": "chatcmpl-8f9947a6d7bd3c40",
+    "response_model": "qwen3.6-35b-a3b-fp8",
+    "sample": 0,
+    "usage": {
+      "completion_tokens": 696,
+      "prompt_tokens": 676,
+      "total_tokens": 1372
+    }
+  },
+  "text": "To achieve the goal, I need to perform the following steps:\n1.  **Clean the cabinets**: The facts state that `cabinet.n.01_1` and `cabinet.n.01_2` are `dusty`. The goal requires them to be clean (i.e., not dusty).\n2.  **Organize bowls**: There are two bowls, `bowl.n.01_1` and `bowl.n.01_2`. `bowl.n.01_2` is already inside `cabinet.n.01_2`. `bowl.n.01_1` is on the countertop. The goal requires all bowls to be in *one* cabinet. I will move `bowl.n.01_1` to `cabinet.n.01_2` to group them together.\n3.  **Organize cups**: There are two cups, `cup.n.01_1` and `cup.n.01_2`. `cup.n.01_1` is inside `cabinet.n.01_2`. `cup.n.01_2` is inside `cabinet.n.01_1`. The goal requires all cups to be in *another* cabinet (distinct from the bowl cabinet). Since the bowls are going into `cabinet.n.01_2`, the cups must go into `cabinet.n.01_1`. Therefore, I need to move `cup.n.01_1` from `cabinet.n.01_2` to `cabinet.n.01_1`.\n\n**Final State Requirements:**\n*   `cabinet.n.01_1` is not dusty.\n*   `cabinet.n.01_2` is not dusty.\n*   `bowl.n.01_1` is inside `cabinet.n.01_2`.\n*   `bowl.n.01_2` is inside `cabinet.n.01_2`.\n*   `cup.n.01_1` is inside `cabinet.n.01_1`.\n*   `cup.n.01_2` is inside `cabinet.n.01_1`.\n\nNote: The prompt asks for \"all bowls in one cabinet and all cups in another\". It doesn't specify which cabinet holds which, but they must be separate. My plan puts bowls in cabinet 2 and cups in cabinet 1.\n\n```json\n{\n  \"node_goals\": [\n    [\"not\", [\"dusty\", \"cabinet.n.01_1\"]],\n    [\"not\", [\"dusty\", \"cabinet.n.01_2\"]],\n    [\"inside\", \"bowl.n.01_1\", \"cabinet.n.01_2\"],\n    [\"inside\", \"bowl.n.01_2\", \"cabinet.n.01_2\"],\n    [\"inside\", \"cup.n.01_1\", \"cabinet.n.01_1\"],\n    [\"inside\", \"cup.n.01_2\", \"cabinet.n.01_1\"]\n  ],\n  \"edge_goals\": []\n}\n```"
+}
