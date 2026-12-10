@@ -1,0 +1,218 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1262 626" width="1262" height="626" role="img" aria-labelledby="title desc">
+  <title id="title">How a run is made</title>
+  <desc id="desc">Seven steps. Generate: seeded tasks whose ground truth is known by construction. Assemble: every CWA payload on all four assemblers. Check: the answer matches the prediction, passes audit A1 to A16 and shows four-way agreement; a failed check is a finding and the payload is never sent; a passed check goes on to Send. Send: the same payload, model and settings per arm. The reply comes from model-cache/, every reply committed, in replay, the default, where a miss is a finding, or from the vLLM server with --model llm, which fills the cache. Grade: by code under the output contract, with no judge model. Write: the run directory, each file validated against its schema. Compare: drift since the last run of the same CI profile, in ci.json. Constraints: Domain 1 ends at step 3, since it sends no payload to a model, then writes its run directory and compares it. A CI run always replays, and a reply the cache lacks fails the run, since a payload changed. An interrupted --model llm run is resumed by running it again, and only what the cache lacks is asked for.</desc>
+
+  <style>
+    .bg { fill: #ffffff; stroke: #d0d7de; }
+    .frame { fill: #f6f8fa; stroke: #d0d7de; }
+    .t { fill: #1f2328; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .m { fill: #59636e; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .c { fill: #1f2328; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .h1 { font-size: 24px; font-weight: 700; }
+    .h2 { font-size: 14px; font-weight: 650; }
+    .lbl { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; }
+    .b { font-size: 12px; }
+    .s { font-size: 11px; }
+    .k { font-weight: 650; }
+
+    .src  { fill: #e6f6f4; stroke: #1f8f84; }
+    .gate { fill: #fff4e0; stroke: #c27c0e; }
+    .core { fill: #ecf2ff; stroke: #3b6fd8; }
+    .out  { fill: #f3ecff; stroke: #7a4fd6; }
+    .store{ fill: #eaf7ec; stroke: #2e8b46; }
+    .deny { fill: #fdecec; stroke: #d1242f; }
+    .user { fill: #f6f8fa; stroke: #6e7781; }
+
+    /* badge fills are darker than card strokes so the white digit reaches 4.5:1 */
+    .badge-src  { fill: #1c8278; }
+    .badge-gate { fill: #a3680c; }
+    .badge-core { fill: #3b6fd8; }
+    .badge-out  { fill: #7a4fd6; }
+    .badge-store{ fill: #2c8543; }
+    .badge-t    { fill: #ffffff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; }
+
+    .flow  { stroke: #57606a; stroke-width: 1.8; fill: none; }
+    .ctl   { stroke: #6e7781; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+    .link  { stroke: #6e7781; stroke-width: 1.6; fill: none; }
+    .rule  { stroke: #d0d7de; stroke-width: 1; }
+    .ah-flow { fill: #57606a; }
+    .ah-ctl  { fill: #6e7781; }
+    .x { stroke: #d1242f; stroke-width: 2; }
+
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; stroke: #30363d; }
+      .frame { fill: #151b23; stroke: #30363d; }
+      .t, .c { fill: #e6edf3; }
+      .m { fill: #9198a1; }
+      .src  { fill: #0f2a28; stroke: #3fb8a9; }
+      .gate { fill: #2e2310; stroke: #e3a33b; }
+      .core { fill: #14213d; stroke: #6d9bff; }
+      .out  { fill: #251a40; stroke: #a888ff; }
+      .store{ fill: #112a19; stroke: #4cc06a; }
+      .deny { fill: #3a1417; stroke: #ff6b6b; }
+      .user { fill: #161b22; stroke: #6e7681; }
+      .badge-src  { fill: #3fb8a9; }
+      .badge-gate { fill: #e3a33b; }
+      .badge-core { fill: #6d9bff; }
+      .badge-out  { fill: #a888ff; }
+      .badge-store{ fill: #4cc06a; }
+      .badge-t    { fill: #0d1117; }
+      .flow  { stroke: #8b949e; }
+      .ctl   { stroke: #768390; }
+      .link  { stroke: #768390; }
+      .rule  { stroke: #30363d; }
+      .ah-flow { fill: #8b949e; }
+      .ah-ctl  { fill: #768390; }
+      .x { stroke: #ff6b6b; }
+    }
+  </style>
+
+  <defs>
+    <marker id="a-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-flow" d="M0 0 L10 5 L0 10 z"/></marker>
+    <marker id="a-ctl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-ctl" d="M0 0 L10 5 L0 10 z"/></marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect class="bg" x="0.5" y="0.5" width="1261" height="625" rx="16"/>
+
+  <!-- Title -->
+  <text class="t h1" x="40" y="46">How a run is made</text>
+  <text class="m b" x="40" y="68">Seven steps from generated tasks to a drift report; a payload that fails its checks is never sent to a model.</text>
+
+  <!-- ===== Constraints band ===== -->
+  <text class="m lbl" x="40" y="90">CONSTRAINTS</text>
+  <rect class="frame" x="40" y="98" width="1182" height="112" rx="12"/>
+  <text class="t b k" x="56" y="128">Domain 1</text>
+  <text class="m b" x="210" y="128">ends at step 3: it sends no payload to a model, then writes its run directory and compares it</text>
+  <line class="rule" x1="56" y1="142" x2="1206" y2="142"/>
+  <text class="t b k" x="56" y="160">CI runs</text>
+  <text class="m b" x="210" y="160">always replay; a reply the cache lacks fails the run, since a payload changed</text>
+  <line class="rule" x1="56" y1="174" x2="1206" y2="174"/>
+  <text class="t b k" x="56" y="192">Interrupted llm runs</text>
+  <text class="m b" x="210" y="192">an interrupted --model llm run is resumed by running it again; only what the cache lacks is asked for</text>
+
+  <!-- ===== Steps ===== -->
+  <!-- 1 Generate -->
+  <rect class="core" x="40" y="250" width="150" height="118" rx="12"/>
+  <circle class="badge-core" cx="58" cy="270" r="10"/><text class="badge-t" x="58" y="274" text-anchor="middle">1</text>
+  <text class="t h2" x="74" y="275">Generate</text>
+  <line class="rule" x1="52" y1="290" x2="178" y2="290"/>
+  <text class="t b" x="52" y="312">seeded tasks;</text>
+  <text class="t b" x="52" y="330">ground truth known</text>
+  <text class="t b" x="52" y="348">by construction</text>
+
+  <!-- 2 Assemble -->
+  <rect class="src" x="206" y="250" width="150" height="118" rx="12"/>
+  <circle class="badge-src" cx="224" cy="270" r="10"/><text class="badge-t" x="224" y="274" text-anchor="middle">2</text>
+  <text class="t h2" x="240" y="275">Assemble</text>
+  <line class="rule" x1="218" y1="290" x2="344" y2="290"/>
+  <text class="t b" x="218" y="312">every CWA payload</text>
+  <text class="t b" x="218" y="330">on all four</text>
+  <text class="t b" x="218" y="348">assemblers</text>
+
+  <!-- 3 Check -->
+  <rect class="core" x="372" y="250" width="150" height="118" rx="12"/>
+  <circle class="badge-core" cx="390" cy="270" r="10"/><text class="badge-t" x="390" y="274" text-anchor="middle">3</text>
+  <text class="t h2" x="406" y="275">Check</text>
+  <line class="rule" x1="384" y1="290" x2="510" y2="290"/>
+  <text class="t b" x="384" y="312">matches prediction;</text>
+  <text class="t b" x="384" y="330">audit A1 to A16;</text>
+  <text class="t b" x="384" y="348">four-way agreement</text>
+
+  <!-- 4 Send -->
+  <rect class="gate" x="574" y="250" width="150" height="118" rx="12"/>
+  <circle class="badge-gate" cx="592" cy="270" r="10"/><text class="badge-t" x="592" y="274" text-anchor="middle">4</text>
+  <text class="t h2" x="608" y="275">Send</text>
+  <line class="rule" x1="586" y1="290" x2="712" y2="290"/>
+  <text class="t b" x="586" y="312">the same payload,</text>
+  <text class="t b" x="586" y="330">model and settings</text>
+  <text class="t b" x="586" y="348">per arm</text>
+
+  <!-- 5 Grade -->
+  <rect class="core" x="740" y="250" width="150" height="118" rx="12"/>
+  <circle class="badge-core" cx="758" cy="270" r="10"/><text class="badge-t" x="758" y="274" text-anchor="middle">5</text>
+  <text class="t h2" x="774" y="275">Grade</text>
+  <line class="rule" x1="752" y1="290" x2="878" y2="290"/>
+  <text class="t b" x="752" y="312">by code under the</text>
+  <text class="t b" x="752" y="330">output contract;</text>
+  <text class="t b" x="752" y="348">no judge model</text>
+
+  <!-- 6 Write -->
+  <rect class="store" x="906" y="250" width="150" height="118" rx="12"/>
+  <circle class="badge-store" cx="924" cy="270" r="10"/><text class="badge-t" x="924" y="274" text-anchor="middle">6</text>
+  <text class="t h2" x="940" y="275">Write</text>
+  <line class="rule" x1="918" y1="290" x2="1044" y2="290"/>
+  <text class="t b" x="918" y="312">the run directory;</text>
+  <text class="t b" x="918" y="330">each file validated</text>
+  <text class="t b" x="918" y="348">against its schema</text>
+
+  <!-- 7 Compare -->
+  <rect class="store" x="1072" y="250" width="150" height="118" rx="12"/>
+  <circle class="badge-store" cx="1090" cy="270" r="10"/><text class="badge-t" x="1090" y="274" text-anchor="middle">7</text>
+  <text class="t h2" x="1106" y="275">Compare</text>
+  <line class="rule" x1="1084" y1="290" x2="1210" y2="290"/>
+  <text class="t b" x="1084" y="312">drift since the last</text>
+  <text class="t b" x="1084" y="330">run of the same CI</text>
+  <text class="t b" x="1084" y="348">profile, in ci.json</text>
+
+  <!-- 8 A finding -->
+  <rect class="out" x="372" y="430" width="150" height="92" rx="12"/>
+  <circle class="badge-out" cx="390" cy="450" r="10"/><text class="badge-t" x="390" y="454" text-anchor="middle">8</text>
+  <text class="t h2" x="406" y="455">A finding</text>
+  <line class="rule" x1="384" y1="470" x2="510" y2="470"/>
+  <text class="t b" x="384" y="492">the payload is</text>
+  <text class="t b" x="384" y="510">never sent</text>
+
+  <!-- 9 model-cache/ -->
+  <rect class="store" x="574" y="430" width="150" height="92" rx="12"/>
+  <circle class="badge-store" cx="592" cy="450" r="10"/><text class="badge-t" x="592" y="454" text-anchor="middle">9</text>
+  <text class="t h2" x="608" y="455">model-cache/</text>
+  <line class="rule" x1="586" y1="470" x2="712" y2="470"/>
+  <text class="t b" x="586" y="492">every reply,</text>
+  <text class="t b" x="586" y="510">committed</text>
+
+  <!-- 10 vLLM server -->
+  <rect class="gate" x="740" y="430" width="150" height="48" rx="12"/>
+  <circle class="badge-gate" cx="758" cy="454" r="10"/><text class="badge-t" x="758" y="458" text-anchor="middle">10</text>
+  <text class="t h2" x="774" y="459">vLLM server</text>
+
+  <!-- ===== Edges ===== -->
+  <path class="flow" d="M190 309 H204" marker-end="url(#a-flow)"/>
+  <path class="flow" d="M356 309 H370" marker-end="url(#a-flow)"/>
+  <path class="flow" d="M522 309 H572" marker-end="url(#a-flow)"/>
+  <text class="m s" x="536" y="301">pass</text>
+  <path class="flow" d="M724 309 H738" marker-end="url(#a-flow)"/>
+  <path class="flow" d="M890 309 H904" marker-end="url(#a-flow)"/>
+  <path class="flow" d="M1056 309 H1070" marker-end="url(#a-flow)"/>
+
+  <!-- check → finding -->
+  <path class="flow" d="M447 368 V428" marker-end="url(#a-flow)"/>
+  <text class="m s" x="455" y="402">fail</text>
+
+  <!-- cache → send -->
+  <path class="ctl" d="M649 430 V370" marker-end="url(#a-ctl)"/>
+  <text class="m s" x="641" y="392" text-anchor="end">replay, the default:</text>
+  <text class="m s" x="641" y="406" text-anchor="end">a miss is a finding</text>
+
+  <!-- vLLM server → send -->
+  <path class="flow" d="M815 430 V385 H716 V370" marker-end="url(#a-flow)"/>
+  <text class="m s" x="730" y="399">--model llm:</text>
+  <text class="m s" x="730" y="413">fills the cache</text>
+
+  <!-- ===== Legend ===== -->
+  <line class="rule" x1="40" y1="560" x2="1222" y2="560"/>
+  <path class="flow" d="M40 588 H76" marker-end="url(#a-flow)"/>
+  <text class="m s" x="86" y="592">data path</text>
+  <path class="ctl" d="M180 588 H216" marker-end="url(#a-ctl)"/>
+  <text class="m s" x="226" y="592">replay from the committed cache</text>
+  <rect class="core" x="430" y="580" width="22" height="16" rx="4"/>
+  <text class="m s" x="460" y="592">harness step</text>
+  <rect class="src" x="570" y="580" width="22" height="16" rx="4"/>
+  <text class="m s" x="600" y="592">assemblers</text>
+  <rect class="gate" x="700" y="580" width="22" height="16" rx="4"/>
+  <text class="m s" x="730" y="592">model endpoint</text>
+  <rect class="store" x="850" y="580" width="22" height="16" rx="4"/>
+  <text class="m s" x="880" y="592">written data</text>
+  <rect class="out" x="990" y="580" width="22" height="16" rx="4"/>
+  <text class="m s" x="1020" y="592">finding</text>
+</svg>

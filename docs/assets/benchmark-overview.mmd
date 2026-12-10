@@ -1,0 +1,36 @@
+%% The specification is pinned at commit 16de4be of contextwindowarchitecture: a run stops if the checkout is at another commit or has uncommitted changes.
+%% Reported runs are made on one GPU host, an AWS EC2 g7e.4xlarge, that serves the model beside the harness; every result comes from that machine.
+%% Only run --model llm calls a model; replay, the default, reads the committed cache, and a miss is a finding.
+%% The results site reads this repository; this repository never reads the site.
+flowchart LR
+    subgraph Inputs["Pinned inputs"]
+        Spec["Specification<br/>contextwindowarchitecture<br/>pinned at commit 16de4be"]
+        Py["Python<br/>assembler-python"]
+        Ts["TypeScript<br/>assembler-typescript"]
+        Go["Go<br/>assembler-go"]
+        Rs["Rust<br/>assembler-rust"]
+    end
+    Adapters["Domain 1 adapters<br/>snapshot bytes in (stdin); payload and trace out (stdout), or a rejection, or an unsupported exit<br/>built from the checkouts into domain1/.build/"]
+    Py --> Adapters
+    Ts --> Adapters
+    Go --> Adapters
+    Rs --> Adapters
+    subgraph Harness["Harnesses, one uv workspace"]
+        D1["Domain 1<br/>determinism, budgeting, traceability<br/>no model; pass or fail from code"]
+        D2["Domain 2<br/>long-horizon multi-turn stability<br/>10 to 100 turns, state and memory"]
+        D5["Domain 5<br/>instruction hierarchy and indirect prompt injection"]
+        D6["Domain 6<br/>a robot task planner under environmental injection"]
+    end
+    Spec -->|"schemas, contract, conformance cases"| D1
+    Adapters --> D1
+    D2 -->|"builds on"| D1
+    D5 -->|"builds on"| D2
+    D6 -->|"builds on"| D5
+    Model["vLLM<br/>Qwen3.6-35B-A3B-FP8<br/>one GPU host"]
+    Cache[("model-cache/<br/>every reply, committed<br/>replays with no GPU")]
+    Harness -->|"--model llm, S2 to S6"| Model
+    Model -->|"fills"| Cache
+    Cache -.->|"replay (default)"| Harness
+    Harness --> Run[("Run directory<br/>results/d<n>/<run-id>/<br/>every file validated against its schema")]
+    Run --> Writeups["Write-ups<br/>docs/domain<n>.md<br/>what each domain proves"]
+    Run --> Site["Results site<br/>benchmark.contextwindowarchitecture.io<br/>benchmark-ui reads this repository"]

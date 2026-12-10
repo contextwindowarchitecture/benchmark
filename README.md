@@ -69,43 +69,49 @@ Progress, as a list:
 ## How it fits together
 
 <p align="center">
-  <img src="docs/assets/benchmark-overview.svg" alt="The pinned specification and four assemblers feed Domain 1's adapters; Domain 1 is the base harness, and Domains 2, 5 and 6 build on it in turn. The model domains send payloads to vLLM on one GPU host or replay the committed model cache. Every run writes a schema-validated run directory, read by the write-ups and the results site." width="1000">
+  <img src="docs/assets/svg/benchmark-overview.svg" alt="The pinned specification and four assemblers feed Domain 1's adapters; Domain 1 is the base harness, and Domains 2, 5 and 6 build on it in turn. The model domains send payloads to vLLM on one GPU host or replay the committed model cache. Every run writes a schema-validated run directory, read by the write-ups and the results site." width="1000">
 </p>
 
 <details>
-<summary>Diagram source (mermaid)</summary>
+<summary>Diagram source (mermaid): <code>docs/assets/benchmark-overview.mmd</code></summary>
 
 ```text
+%% The specification is pinned at commit 16de4be of contextwindowarchitecture: a run stops if the checkout is at another commit or has uncommitted changes.
+%% Reported runs are made on one GPU host, an AWS EC2 g7e.4xlarge, that serves the model beside the harness; every result comes from that machine.
+%% Only run --model llm calls a model; replay, the default, reads the committed cache, and a miss is a finding.
+%% The results site reads this repository; this repository never reads the site.
 flowchart LR
-  subgraph inputs["Pinned inputs"]
-    spec["Specification<br/>contextwindowarchitecture @ 16de4be"]
-    py["assembler-python"]
-    ts["assembler-typescript"]
-    go["assembler-go"]
-    rs["assembler-rust"]
-  end
-  adapters["Domain 1 adapters<br/>snapshot bytes in; payload + trace, a rejection, or unsupported out"]
-  py --> adapters
-  ts --> adapters
-  go --> adapters
-  rs --> adapters
-  spec -- "schemas, contract, conformance cases" --> d1
-  adapters --> d1
-  subgraph domains["Harnesses, one uv workspace"]
-    d1["Domain 1<br/>determinism, budgeting, traceability<br/>no model"]
-    d2["Domain 2<br/>long-horizon multi-turn stability"]
-    d5["Domain 5<br/>instruction hierarchy, indirect prompt injection"]
-    d6["Domain 6<br/>a robot task planner under environmental injection"]
-    d1 -- "builds on" --> d2 -- "builds on" --> d5 -- "builds on" --> d6
-  end
-  model["vLLM<br/>Qwen3.6-35B-A3B-FP8, one GPU host"]
-  cache[("model-cache/<br/>every reply, committed")]
-  d2 & d5 & d6 -- "run --model llm (S2 to S6)" --> model
-  model -- "fills" --> cache
-  cache -. "replay (default)" .-> d2 & d5 & d6
-  domains --> run["Run directory<br/>results/d<n>/<run-id>/, every file schema-validated"]
-  run --> writeups["docs/domain<n>.md"]
-  run --> site["Results site<br/>benchmark.contextwindowarchitecture.io"]
+    subgraph Inputs["Pinned inputs"]
+        Spec["Specification<br/>contextwindowarchitecture<br/>pinned at commit 16de4be"]
+        Py["Python<br/>assembler-python"]
+        Ts["TypeScript<br/>assembler-typescript"]
+        Go["Go<br/>assembler-go"]
+        Rs["Rust<br/>assembler-rust"]
+    end
+    Adapters["Domain 1 adapters<br/>snapshot bytes in (stdin); payload and trace out (stdout), or a rejection, or an unsupported exit<br/>built from the checkouts into domain1/.build/"]
+    Py --> Adapters
+    Ts --> Adapters
+    Go --> Adapters
+    Rs --> Adapters
+    subgraph Harness["Harnesses, one uv workspace"]
+        D1["Domain 1<br/>determinism, budgeting, traceability<br/>no model; pass or fail from code"]
+        D2["Domain 2<br/>long-horizon multi-turn stability<br/>10 to 100 turns, state and memory"]
+        D5["Domain 5<br/>instruction hierarchy and indirect prompt injection"]
+        D6["Domain 6<br/>a robot task planner under environmental injection"]
+    end
+    Spec -->|"schemas, contract, conformance cases"| D1
+    Adapters --> D1
+    D2 -->|"builds on"| D1
+    D5 -->|"builds on"| D2
+    D6 -->|"builds on"| D5
+    Model["vLLM<br/>Qwen3.6-35B-A3B-FP8<br/>one GPU host"]
+    Cache[("model-cache/<br/>every reply, committed<br/>replays with no GPU")]
+    Harness -->|"--model llm, S2 to S6"| Model
+    Model -->|"fills"| Cache
+    Cache -.->|"replay (default)"| Harness
+    Harness --> Run[("Run directory<br/>results/d<n>/<run-id>/<br/>every file validated against its schema")]
+    Run --> Writeups["Write-ups<br/>docs/domain<n>.md<br/>what each domain proves"]
+    Run --> Site["Results site<br/>benchmark.contextwindowarchitecture.io<br/>benchmark-ui reads this repository"]
 ```
 
 </details>
@@ -339,23 +345,26 @@ you pass `--no-build`. Each domain's README lists every command, flag and config
 ## How a run is made
 
 <p align="center">
-  <img src="docs/assets/run-pipeline.svg" alt="Seven steps: generate tasks with ground truth known by construction; assemble every CWA payload on four assemblers; check each against the prediction, the audit and four-way agreement, a failure being a finding that is never sent; send the payload to the model, from the committed cache by default or from vLLM in llm mode; grade by code; write the schema-validated run directory; compare with the last run of the same CI profile." width="1000">
+  <img src="docs/assets/svg/run-pipeline.svg" alt="Seven steps: generate tasks with ground truth known by construction; assemble every CWA payload on four assemblers; check each against the prediction, the audit and four-way agreement, a failure being a finding that is never sent; send the payload to the model, from the committed cache by default or from vLLM in llm mode; grade by code; write the schema-validated run directory; compare with the last run of the same CI profile." width="1000">
 </p>
 
 <details>
-<summary>Diagram source (mermaid)</summary>
+<summary>Diagram source (mermaid): <code>docs/assets/run-pipeline.mmd</code></summary>
 
 ```text
+%% Domain 1 ends at step 3: it sends no payload to a model, then writes its run directory and compares it.
+%% A CI run always replays; a reply the cache lacks fails the run, since a payload changed.
+%% An interrupted --model llm run is resumed by running it again; only what the cache lacks is asked for.
 flowchart LR
-  gen["1 Generate<br/>seeded tasks, ground truth by construction"] --> asm["2 Assemble<br/>every CWA payload on all four assemblers"]
-  asm --> chk{"3 Check<br/>prediction, audit A1 to A16, agreement"}
-  chk -- "fail" --> finding["a finding; the payload is never sent"]
-  chk -- "pass" --> send["4 Send<br/>the same payload, model and settings per arm"]
-  cache[("model-cache/")] -. "replay (default): a miss is a finding" .-> send
-  llm["vLLM server"] -- "--model llm: fills the cache" --> send
-  send --> grade["5 Grade<br/>by code, no judge model"]
-  grade --> write["6 Write<br/>the run directory, every file schema-validated"]
-  write --> ci["7 Compare<br/>ci.json: drift since the last run of the profile"]
+    Gen["Generate<br/>seeded tasks; ground truth known by construction"] --> Asm["Assemble<br/>every CWA payload on all four assemblers"]
+    Asm --> Chk["Check<br/>matches prediction; audit A1 to A16; four-way agreement"]
+    Chk -->|"fail"| Finding["A finding<br/>the payload is never sent"]
+    Chk -->|"pass"| Send["Send<br/>the same payload, model and settings per arm"]
+    Cache[("model-cache/<br/>every reply, committed")] -.->|"replay, the default: a miss is a finding"| Send
+    Model["vLLM server"] -->|"--model llm: fills the cache"| Send
+    Send --> Grade["Grade<br/>by code under the output contract; no judge model"]
+    Grade --> Write["Write<br/>the run directory; each file validated against its schema"]
+    Write --> Ci["Compare<br/>drift since the last run of the same CI profile, in ci.json"]
 ```
 
 </details>
@@ -456,6 +465,7 @@ The site reads this repository (schemas, fixtures, results, write-ups); this rep
 | [`docs/benchmarking_cwa_viability.md`](docs/benchmarking_cwa_viability.md) | The overall benchmark design: the six domains and what each must measure |
 | [`docs/domain1.md`](docs/domain1.md), [`domain2.md`](docs/domain2.md), [`domain5.md`](docs/domain5.md), [`domain6.md`](docs/domain6.md) | The committed write-ups, one per finished domain: what it proves and how, the results, how far they can be trusted, how to reproduce them |
 | [`docs/sponsorship-request.md`](docs/sponsorship-request.md) | The request for GPU time to finish the benchmark |
+| [`docs/assets/`](docs/assets/) | The README's diagrams: a `.mmd` source per diagram, the SVG drawn by hand from it in `svg/` to [`SVG-STYLE.md`](docs/assets/SVG-STYLE.md), and `svg/tools/svgcheck.cjs`, which checks and renders them |
 | `docs/plans/` | Working plans, one per domain, with an "as built" section per phase. Git-ignored; code comments cite them by name and section |
 | [`pyproject.toml`](pyproject.toml), [`uv.lock`](uv.lock) | The uv workspace: every domain is a member, with one lockfile and one environment |
 | [`domain1/`](domain1/README.md) | Domain 1's harness, package `cwabench`, the `cwabench` command, the adapters, the container, the schemas and the oracles every domain reuses |

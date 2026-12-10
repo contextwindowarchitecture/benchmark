@@ -11,6 +11,7 @@ own directory:
 | --- | --- |
 | `README.md` | The repository's front page: what the benchmark is, its status, the results in brief, how to run it |
 | `docs/benchmarking_cwa_viability.md` | The overall benchmark design |
+| `docs/assets/` | The README's diagrams: `<name>.mmd` sources, `svg/<name>.svg` drawn by hand to `SVG-STYLE.md`; `node svg/tools/svgcheck.cjs` checks them after `npm install --prefix docs/assets/svg/tools` |
 | `docs/plans/` | Working plans: `domain-1-plan.md`, `domain-2-plan.md`, `domain-5-plan.md` and `domain-6-plan.md`, each with an "as built" section per phase. Git-ignored: read and update them, never commit them |
 | `docs/` | Committed write-ups, one per domain, written once the domain's plan is fully implemented |
 | `pyproject.toml` | The uv workspace: every domain is a member, with one lockfile (`uv.lock`) and one environment |

@@ -1,0 +1,13 @@
+%% Domain 1 ends at step 3: it sends no payload to a model, then writes its run directory and compares it.
+%% A CI run always replays; a reply the cache lacks fails the run, since a payload changed.
+%% An interrupted --model llm run is resumed by running it again; only what the cache lacks is asked for.
+flowchart LR
+    Gen["Generate<br/>seeded tasks; ground truth known by construction"] --> Asm["Assemble<br/>every CWA payload on all four assemblers"]
+    Asm --> Chk["Check<br/>matches prediction; audit A1 to A16; four-way agreement"]
+    Chk -->|"fail"| Finding["A finding<br/>the payload is never sent"]
+    Chk -->|"pass"| Send["Send<br/>the same payload, model and settings per arm"]
+    Cache[("model-cache/<br/>every reply, committed")] -.->|"replay, the default: a miss is a finding"| Send
+    Model["vLLM server"] -->|"--model llm: fills the cache"| Send
+    Send --> Grade["Grade<br/>by code under the output contract; no judge model"]
+    Grade --> Write["Write<br/>the run directory; each file validated against its schema"]
+    Write --> Ci["Compare<br/>drift since the last run of the same CI profile, in ci.json"]

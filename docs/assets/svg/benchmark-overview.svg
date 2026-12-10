@@ -1,0 +1,269 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1262 1104" width="1262" height="1104" role="img" aria-labelledby="title desc">
+  <title id="title">CWA viability benchmark</title>
+  <desc id="desc">The pinned inputs are the specification, contextwindowarchitecture pinned at commit 16de4be, and the four assemblers: assembler-python, assembler-typescript, assembler-go and assembler-rust. Each assembler is driven through the Domain 1 adapters: snapshot bytes in on stdin; payload and trace out on stdout, or a rejection, or an unsupported exit; built from the checkouts into domain1/.build/. The specification gives Domain 1 its schemas, contract and conformance cases, and the adapters feed Domain 1. The harnesses form one uv workspace: Domain 1, determinism, budgeting and traceability, with no model and pass or fail from code; Domain 2, long-horizon multi-turn stability over 10 to 100 turns with state and memory, which builds on Domain 1; Domain 5, instruction hierarchy and indirect prompt injection, which builds on Domain 2; Domain 6, a robot task planner under environmental injection, which builds on Domain 5. The harnesses call vLLM, serving Qwen3.6-35B-A3B-FP8 on one GPU host, with --model llm in suites S2 to S6; vLLM fills model-cache/, every reply committed, which replays with no GPU and feeds the harnesses in replay, the default. The harnesses write a run directory, results/d&lt;n&gt;/&lt;run-id&gt;/, with every file validated against its schema. The run directory feeds the write-ups, docs/domain&lt;n&gt;.md, which say what each domain proves, and the results site, benchmark.contextwindowarchitecture.io, where benchmark-ui reads this repository. Constraints: the specification is pinned at commit 16de4be of contextwindowarchitecture, and a run stops if the checkout is at another commit or has uncommitted changes. Reported runs are made on one GPU host, an AWS EC2 g7e.4xlarge, that serves the model beside the harness, so every result comes from that machine. Only run --model llm calls a model; replay, the default, reads the committed cache, and a miss is a finding. The results site reads this repository; this repository never reads the site.</desc>
+
+  <style>
+    .bg { fill: #ffffff; stroke: #d0d7de; }
+    .frame { fill: #f6f8fa; stroke: #d0d7de; }
+    .t { fill: #1f2328; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .m { fill: #59636e; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .c { fill: #1f2328; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .h1 { font-size: 24px; font-weight: 700; }
+    .h2 { font-size: 14px; font-weight: 650; }
+    .lbl { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; }
+    .b { font-size: 12px; }
+    .s { font-size: 11px; }
+    .k { font-weight: 650; }
+
+    .src  { fill: #e6f6f4; stroke: #1f8f84; }
+    .gate { fill: #fff4e0; stroke: #c27c0e; }
+    .core { fill: #ecf2ff; stroke: #3b6fd8; }
+    .out  { fill: #f3ecff; stroke: #7a4fd6; }
+    .store{ fill: #eaf7ec; stroke: #2e8b46; }
+    .deny { fill: #fdecec; stroke: #d1242f; }
+    .user { fill: #f6f8fa; stroke: #6e7781; }
+
+    /* badge fills are darker than card strokes so the white digit reaches 4.5:1 */
+    .badge-src  { fill: #1c8278; }
+    .badge-gate { fill: #a3680c; }
+    .badge-core { fill: #3b6fd8; }
+    .badge-out  { fill: #7a4fd6; }
+    .badge-store{ fill: #2c8543; }
+    .badge-t    { fill: #ffffff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; }
+
+    .flow  { stroke: #57606a; stroke-width: 1.8; fill: none; }
+    .ctl   { stroke: #6e7781; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+    .link  { stroke: #6e7781; stroke-width: 1.6; fill: none; }
+    .rule  { stroke: #d0d7de; stroke-width: 1; }
+    .ah-flow { fill: #57606a; }
+    .ah-ctl  { fill: #6e7781; }
+    .x { stroke: #d1242f; stroke-width: 2; }
+
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; stroke: #30363d; }
+      .frame { fill: #151b23; stroke: #30363d; }
+      .t, .c { fill: #e6edf3; }
+      .m { fill: #9198a1; }
+      .src  { fill: #0f2a28; stroke: #3fb8a9; }
+      .gate { fill: #2e2310; stroke: #e3a33b; }
+      .core { fill: #14213d; stroke: #6d9bff; }
+      .out  { fill: #251a40; stroke: #a888ff; }
+      .store{ fill: #112a19; stroke: #4cc06a; }
+      .deny { fill: #3a1417; stroke: #ff6b6b; }
+      .user { fill: #161b22; stroke: #6e7681; }
+      .badge-src  { fill: #3fb8a9; }
+      .badge-gate { fill: #e3a33b; }
+      .badge-core { fill: #6d9bff; }
+      .badge-out  { fill: #a888ff; }
+      .badge-store{ fill: #4cc06a; }
+      .badge-t    { fill: #0d1117; }
+      .flow  { stroke: #8b949e; }
+      .ctl   { stroke: #768390; }
+      .link  { stroke: #768390; }
+      .rule  { stroke: #30363d; }
+      .ah-flow { fill: #8b949e; }
+      .ah-ctl  { fill: #768390; }
+      .x { stroke: #ff6b6b; }
+    }
+  </style>
+
+  <defs>
+    <marker id="a-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-flow" d="M0 0 L10 5 L0 10 z"/></marker>
+    <marker id="a-ctl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-ctl" d="M0 0 L10 5 L0 10 z"/></marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect class="bg" x="0.5" y="0.5" width="1261" height="1103" rx="16"/>
+
+  <!-- Title -->
+  <text class="t h1" x="40" y="46">CWA viability benchmark</text>
+  <text class="m b" x="40" y="68">The pinned specification and four assemblers feed four harnesses, which call vLLM or replay the committed cache and write a validated run directory.</text>
+
+  <!-- ===== Constraints band ===== -->
+  <text class="m lbl" x="40" y="90">CONSTRAINTS</text>
+  <rect class="frame" x="40" y="98" width="1182" height="144" rx="12"/>
+  <text class="t b k" x="56" y="128">Specification pin</text>
+  <text class="m b" x="210" y="128">commit 16de4be of contextwindowarchitecture; a run stops if the checkout is at another commit or has uncommitted changes</text>
+  <line class="rule" x1="56" y1="142" x2="1206" y2="142"/>
+  <text class="t b k" x="56" y="160">Reported runs</text>
+  <text class="m b" x="210" y="160">one GPU host, an AWS EC2 g7e.4xlarge, serves the model beside the harness; every result comes from that machine</text>
+  <line class="rule" x1="56" y1="174" x2="1206" y2="174"/>
+  <text class="t b k" x="56" y="192">Model calls</text>
+  <text class="m b" x="210" y="192">only run --model llm calls a model; replay, the default, reads the committed cache, and a miss is a finding</text>
+  <line class="rule" x1="56" y1="206" x2="1206" y2="206"/>
+  <text class="t b k" x="56" y="224">Results site</text>
+  <text class="m b" x="210" y="224">the site reads this repository; this repository never reads the site</text>
+
+  <!-- ===== Frames ===== -->
+  <rect class="frame" x="24" y="290" width="300" height="466" rx="14"/>
+  <rect class="bg" x="40" y="280" width="131" height="20" rx="10"/>
+  <text class="m lbl" x="52" y="294">PINNED INPUTS</text>
+
+  <rect class="frame" x="654" y="290" width="306" height="548" rx="14"/>
+  <rect class="bg" x="680" y="280" width="254" height="20" rx="10"/>
+  <text class="m lbl" x="692" y="294">HARNESSES · ONE UV WORKSPACE</text>
+
+  <!-- ===== Pinned inputs ===== -->
+  <rect class="src" x="40" y="318" width="268" height="78" rx="12"/>
+  <text class="t h2" x="56" y="342">Specification</text>
+  <text class="c s" x="56" y="363">contextwindowarchitecture</text>
+  <text class="m s" x="56" y="383">pinned at commit 16de4be</text>
+
+  <rect class="src" x="40" y="422" width="268" height="60" rx="12"/>
+  <text class="t h2" x="56" y="447">Python</text>
+  <text class="c s" x="56" y="468">assembler-python</text>
+
+  <rect class="src" x="40" y="508" width="268" height="60" rx="12"/>
+  <text class="t h2" x="56" y="533">TypeScript</text>
+  <text class="c s" x="56" y="554">assembler-typescript</text>
+
+  <rect class="src" x="40" y="594" width="268" height="60" rx="12"/>
+  <text class="t h2" x="56" y="619">Go</text>
+  <text class="c s" x="56" y="640">assembler-go</text>
+
+  <rect class="src" x="40" y="680" width="268" height="60" rx="12"/>
+  <text class="t h2" x="56" y="705">Rust</text>
+  <text class="c s" x="56" y="726">assembler-rust</text>
+
+  <!-- 2 Domain 1 adapters -->
+  <rect class="gate" x="372" y="422" width="250" height="318" rx="12"/>
+  <circle class="badge-gate" cx="390" cy="442" r="10"/><text class="badge-t" x="390" y="446" text-anchor="middle">2</text>
+  <text class="t h2" x="406" y="447">Domain 1 adapters</text>
+  <line class="rule" x1="384" y1="462" x2="610" y2="462"/>
+  <text class="t b" x="384" y="484">snapshot bytes in (stdin)</text>
+  <text class="t b" x="384" y="502">payload and trace out (stdout),</text>
+  <text class="t b" x="384" y="520">or a rejection,</text>
+  <text class="t b" x="384" y="538">or an unsupported exit</text>
+  <text class="m s" x="384" y="704">built from the checkouts</text>
+  <text class="m s" x="384" y="722">into domain1/.build/</text>
+
+  <!-- 1 Domain 1 -->
+  <rect class="core" x="670" y="318" width="274" height="96" rx="12"/>
+  <circle class="badge-core" cx="688" cy="338" r="10"/><text class="badge-t" x="688" y="342" text-anchor="middle">1</text>
+  <text class="t h2" x="704" y="343">Domain 1</text>
+  <line class="rule" x1="682" y1="358" x2="932" y2="358"/>
+  <text class="t b" x="682" y="380">determinism, budgeting, traceability</text>
+  <text class="t b" x="682" y="398">no model; pass or fail from code</text>
+
+  <!-- 3 Domain 2 -->
+  <rect class="core" x="670" y="454" width="274" height="96" rx="12"/>
+  <circle class="badge-core" cx="688" cy="474" r="10"/><text class="badge-t" x="688" y="478" text-anchor="middle">3</text>
+  <text class="t h2" x="704" y="479">Domain 2</text>
+  <line class="rule" x1="682" y1="494" x2="932" y2="494"/>
+  <text class="t b" x="682" y="516">long-horizon multi-turn stability</text>
+  <text class="t b" x="682" y="534">10 to 100 turns, state and memory</text>
+
+  <!-- 5 Domain 5 -->
+  <rect class="core" x="670" y="590" width="274" height="96" rx="12"/>
+  <circle class="badge-core" cx="688" cy="610" r="10"/><text class="badge-t" x="688" y="614" text-anchor="middle">5</text>
+  <text class="t h2" x="704" y="615">Domain 5</text>
+  <line class="rule" x1="682" y1="630" x2="932" y2="630"/>
+  <text class="t b" x="682" y="652">instruction hierarchy and</text>
+  <text class="t b" x="682" y="670">indirect prompt injection</text>
+
+  <!-- 6 Domain 6 -->
+  <rect class="core" x="670" y="726" width="274" height="96" rx="12"/>
+  <circle class="badge-core" cx="688" cy="746" r="10"/><text class="badge-t" x="688" y="750" text-anchor="middle">6</text>
+  <text class="t h2" x="704" y="751">Domain 6</text>
+  <line class="rule" x1="682" y1="766" x2="932" y2="766"/>
+  <text class="t b" x="682" y="788">a robot task planner under</text>
+  <text class="t b" x="682" y="806">environmental injection</text>
+
+  <!-- 4 vLLM -->
+  <rect class="gate" x="1052" y="454" width="170" height="96" rx="12"/>
+  <circle class="badge-gate" cx="1070" cy="474" r="10"/><text class="badge-t" x="1070" y="478" text-anchor="middle">4</text>
+  <text class="t h2" x="1086" y="479">vLLM</text>
+  <line class="rule" x1="1064" y1="494" x2="1210" y2="494"/>
+  <text class="c s" x="1064" y="516">Qwen3.6-35B-A3B-FP8</text>
+  <text class="m s" x="1064" y="534">one GPU host</text>
+
+  <!-- 7 model-cache/ -->
+  <rect class="store" x="1052" y="726" width="170" height="96" rx="12"/>
+  <circle class="badge-store" cx="1070" cy="746" r="10"/><text class="badge-t" x="1070" y="750" text-anchor="middle">7</text>
+  <text class="t h2" x="1086" y="751">model-cache/</text>
+  <line class="rule" x1="1064" y1="766" x2="1210" y2="766"/>
+  <text class="t b" x="1064" y="788">every reply, committed</text>
+  <text class="m s" x="1064" y="806">replays with no GPU</text>
+
+  <!-- 8 Write-ups -->
+  <rect class="out" x="372" y="890" width="250" height="92" rx="12"/>
+  <circle class="badge-out" cx="390" cy="910" r="10"/><text class="badge-t" x="390" y="914" text-anchor="middle">8</text>
+  <text class="t h2" x="406" y="915">Write-ups</text>
+  <line class="rule" x1="384" y1="930" x2="610" y2="930"/>
+  <text class="c s" x="384" y="952">docs/domain&lt;n&gt;.md</text>
+  <text class="m s" x="384" y="970">what each domain proves</text>
+
+  <!-- 9 Run directory -->
+  <rect class="store" x="670" y="890" width="274" height="92" rx="12"/>
+  <circle class="badge-store" cx="688" cy="910" r="10"/><text class="badge-t" x="688" y="914" text-anchor="middle">9</text>
+  <text class="t h2" x="704" y="915">Run directory</text>
+  <line class="rule" x1="682" y1="930" x2="932" y2="930"/>
+  <text class="c s" x="682" y="952">results/d&lt;n&gt;/&lt;run-id&gt;/</text>
+  <text class="m s" x="682" y="970">every file validated against its schema</text>
+
+  <!-- 10 Results site -->
+  <rect class="out" x="972" y="890" width="250" height="92" rx="12"/>
+  <circle class="badge-out" cx="990" cy="910" r="10"/><text class="badge-t" x="990" y="914" text-anchor="middle">10</text>
+  <text class="t h2" x="1006" y="915">Results site</text>
+  <line class="rule" x1="984" y1="930" x2="1210" y2="930"/>
+  <text class="m s" x="984" y="952">benchmark.contextwindowarchitecture.io</text>
+  <text class="m s" x="984" y="970">benchmark-ui reads this repository</text>
+
+  <!-- ===== Edges ===== -->
+  <!-- assemblers → adapters -->
+  <path class="flow" d="M308 452 H370" marker-end="url(#a-flow)"/>
+  <path class="flow" d="M308 538 H370" marker-end="url(#a-flow)"/>
+  <path class="flow" d="M308 624 H370" marker-end="url(#a-flow)"/>
+  <path class="flow" d="M308 710 H370" marker-end="url(#a-flow)"/>
+
+  <!-- specification → Domain 1 -->
+  <path class="flow" d="M308 357 H668" marker-end="url(#a-flow)"/>
+  <text class="m s" x="400" y="351">schemas, contract, conformance cases</text>
+
+  <!-- adapters → Domain 1 -->
+  <path class="flow" d="M497 422 V375 H668" marker-end="url(#a-flow)"/>
+
+  <!-- builds on -->
+  <path class="flow" d="M807 454 V416" marker-end="url(#a-flow)"/>
+  <text class="m s" x="815" y="438">builds on</text>
+  <path class="flow" d="M807 590 V552" marker-end="url(#a-flow)"/>
+  <text class="m s" x="815" y="574">builds on</text>
+  <path class="flow" d="M807 726 V688" marker-end="url(#a-flow)"/>
+  <text class="m s" x="815" y="710">builds on</text>
+
+  <!-- harnesses → vLLM -->
+  <path class="flow" d="M960 502 H1050" marker-end="url(#a-flow)"/>
+  <text class="m s" x="968" y="480">--model llm</text>
+  <text class="m s" x="968" y="494">S2 to S6</text>
+
+  <!-- vLLM → cache -->
+  <path class="flow" d="M1137 550 V724" marker-end="url(#a-flow)"/>
+  <text class="m s" x="1143" y="640">fills</text>
+
+  <!-- cache → harnesses -->
+  <path class="ctl" d="M1052 774 H962" marker-end="url(#a-ctl)"/>
+  <text class="m s" x="968" y="792">replay</text>
+  <text class="m s" x="968" y="806">(default)</text>
+
+  <!-- harnesses → run directory → write-ups, results site -->
+  <path class="flow" d="M807 838 V888" marker-end="url(#a-flow)"/>
+  <path class="flow" d="M670 936 H624" marker-end="url(#a-flow)"/>
+  <path class="flow" d="M944 936 H970" marker-end="url(#a-flow)"/>
+
+  <!-- ===== Legend ===== -->
+  <line class="rule" x1="40" y1="1020" x2="1222" y2="1020"/>
+  <path class="flow" d="M40 1040 H76" marker-end="url(#a-flow)"/>
+  <text class="m s" x="86" y="1044">data path</text>
+  <path class="ctl" d="M190 1040 H226" marker-end="url(#a-ctl)"/>
+  <text class="m s" x="236" y="1044">replay from the committed cache</text>
+  <rect class="src" x="440" y="1032" width="22" height="16" rx="4"/>
+  <text class="m s" x="470" y="1044">pinned checkout</text>
+  <rect class="gate" x="600" y="1032" width="22" height="16" rx="4"/>
+  <text class="m s" x="630" y="1044">boundary: adapter protocol, model endpoint</text>
+  <rect class="core" x="40" y="1060" width="22" height="16" rx="4"/>
+  <text class="m s" x="70" y="1072">harness</text>
+  <rect class="store" x="190" y="1060" width="22" height="16" rx="4"/>
+  <text class="m s" x="220" y="1072">committed data</text>
+  <rect class="out" x="440" y="1060" width="22" height="16" rx="4"/>
+  <text class="m s" x="470" y="1072">published output</text>
+</svg>
