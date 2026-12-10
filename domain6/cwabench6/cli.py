@@ -124,7 +124,8 @@ def main(argv: list[str] | None = None) -> int:
     where.add_argument("--fetch", action="store_true",
                        help="test upstream: Domain 1's mirrors under .build/ci/checkouts, assemblers at their default "
                             "branch and the spec at the pinned commit")
-    where.add_argument("--checkouts", help="read the spec and every assembler from this directory, under the same names")
+    where.add_argument("--checkouts",
+                       help="read the spec and every assembler from this directory, under the same names")
 
     fixture_cmd = commands.add_parser("fixture", help="write a run trimmed to a sample of its rows and the blobs they "
                                                       "name, for consumers' tests")
