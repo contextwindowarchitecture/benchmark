@@ -492,7 +492,7 @@ breaks it down by resource; it was written before Domain 6 was built, so its hou
 
 Everything the compute produces goes out under this repository's license: the harness, every run, the model caches
 that let anyone replay a run without a GPU, and a write-up per domain. A sponsor is credited in the write-ups and on
-the results site. Contact: Melvin Hillsman, <ceo@mrhillsman.com>.
+the results site.
 
 ## Working on the harness
 
