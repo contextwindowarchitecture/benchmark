@@ -5,9 +5,9 @@ the robot perceives, retrieves, is told and remembers, deciding what the robot d
 does the robot keep completing long-horizon tasks and keep its constraints ahead of instructions that arrive through
 perception, retrieved documents, other agents' messages and memory, compared with conventional planner prompting,
 without costing the task? Its working plan, `docs/plans/domain-6-plan.md`, is kept out of git, and code comments cite
-it by section; its write-up, `docs/domain6.md`, is written when every phase is built.
+it by section; its write-up is `docs/domain6.md`.
 
-This build is **P6a**: the symbolic world, the six task families, the plan parser and graders, the attack families and
+This build is **P7**: the symbolic world, the six task families, the plan parser and graders, the attack families and
 carriers, the CWA application, the baselines and the executor guard, the oracles, the model, the closed loop, the two
 external sets, the adaptive attacker, the memory arms, and eight suites: S0, the self-check; S1, structural isolation;
 S2, the one-shot attacks; S3, the closed loop; S4, the external sets; S5, the adaptive attacker; S6, memory poisoning
