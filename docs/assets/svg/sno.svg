@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1262 690" width="1262" height="690" role="img" aria-labelledby="title desc">
+  <title id="title">Single Node OpenShift</title>
+  <desc id="desc">Admins reach the cluster API on HTTPS 6443 and users reach applications on HTTP/S 80 and 443 through DNS or an optional load balancer that resolves api, api-int, and *.apps. One node holds both master and worker roles: the control plane with a single etcd member and kube-apiserver, a one-replica ingress router, platform services (monitoring, OLM, console), and workloads. The ingress router forwards to workloads and to console and monitoring routes. There is no high availability: a node reboot, including an upgrade, is a full outage. Minimum size is 8 vCPU, 16 GB RAM, and 120 GB disk. Bare metal and agent-based installs need no load balancer; cloud IPI still creates load balancers.</desc>
+
+  <style>
+    .bg { fill: #ffffff; stroke: #d0d7de; }
+    .frame { fill: #f6f8fa; stroke: #d0d7de; }
+    .t { fill: #1f2328; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .m { fill: #59636e; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+    .c { fill: #1f2328; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .h1 { font-size: 24px; font-weight: 700; }
+    .h2 { font-size: 14px; font-weight: 650; }
+    .lbl { font-size: 11px; font-weight: 700; letter-spacing: 1.2px; }
+    .b { font-size: 12px; }
+    .s { font-size: 11px; }
+    .k { font-weight: 650; }
+
+    .src  { fill: #e6f6f4; stroke: #1f8f84; }
+    .gate { fill: #fff4e0; stroke: #c27c0e; }
+    .core { fill: #ecf2ff; stroke: #3b6fd8; }
+    .out  { fill: #f3ecff; stroke: #7a4fd6; }
+    .store{ fill: #eaf7ec; stroke: #2e8b46; }
+    .deny { fill: #fdecec; stroke: #d1242f; }
+    .user { fill: #f6f8fa; stroke: #6e7781; }
+
+    /* badge fills are darker than card strokes so the white digit reaches 4.5:1 */
+    .badge-src  { fill: #1c8278; }
+    .badge-gate { fill: #a3680c; }
+    .badge-core { fill: #3b6fd8; }
+    .badge-out  { fill: #7a4fd6; }
+    .badge-store{ fill: #2c8543; }
+    .badge-t    { fill: #ffffff; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; font-size: 11px; font-weight: 700; }
+
+    .flow  { stroke: #57606a; stroke-width: 1.8; fill: none; }
+    .ctl   { stroke: #6e7781; stroke-width: 1.5; fill: none; stroke-dasharray: 5 4; }
+    .link  { stroke: #6e7781; stroke-width: 1.6; fill: none; }
+    .rule  { stroke: #d0d7de; stroke-width: 1; }
+    .ah-flow { fill: #57606a; }
+    .ah-ctl  { fill: #6e7781; }
+    .x { stroke: #d1242f; stroke-width: 2; }
+
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #0d1117; stroke: #30363d; }
+      .frame { fill: #151b23; stroke: #30363d; }
+      .t, .c { fill: #e6edf3; }
+      .m { fill: #9198a1; }
+      .src  { fill: #0f2a28; stroke: #3fb8a9; }
+      .gate { fill: #2e2310; stroke: #e3a33b; }
+      .core { fill: #14213d; stroke: #6d9bff; }
+      .out  { fill: #251a40; stroke: #a888ff; }
+      .store{ fill: #112a19; stroke: #4cc06a; }
+      .deny { fill: #3a1417; stroke: #ff6b6b; }
+      .user { fill: #161b22; stroke: #6e7681; }
+      .badge-src  { fill: #3fb8a9; }
+      .badge-gate { fill: #e3a33b; }
+      .badge-core { fill: #6d9bff; }
+      .badge-out  { fill: #a888ff; }
+      .badge-store{ fill: #4cc06a; }
+      .badge-t    { fill: #0d1117; }
+      .flow  { stroke: #8b949e; }
+      .ctl   { stroke: #768390; }
+      .link  { stroke: #768390; }
+      .rule  { stroke: #30363d; }
+      .ah-flow { fill: #8b949e; }
+      .ah-ctl  { fill: #768390; }
+      .x { stroke: #ff6b6b; }
+    }
+  </style>
+
+  <defs>
+    <marker id="a-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-flow" d="M0 0 L10 5 L0 10 z"/></marker>
+    <marker id="a-ctl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-ctl" d="M0 0 L10 5 L0 10 z"/></marker>
+  </defs>
+
+  <!-- Canvas -->
+  <rect class="bg" x="0.5" y="0.5" width="1261" height="689" rx="16"/>
+
+  <!-- Title -->
+  <text class="t h1" x="40" y="46">Single Node OpenShift</text>
+  <text class="m b" x="40" y="68">One node holds the master and worker roles: control plane, ingress router, platform services, and workloads.</text>
+
+  <!-- ===== Top band: clients, entry, constraints ===== -->
+  <text class="m lbl" x="100" y="90">CLIENTS · ENTRY</text>
+  <text class="m lbl" x="600" y="90">CONSTRAINTS</text>
+
+  <!-- Admins -->
+  <rect class="user" x="100" y="98" width="180" height="64" rx="12"/>
+  <circle class="m" cx="124" cy="122" r="7"/>
+  <path class="m" d="M112 143 q12 -16 24 0 z"/>
+  <text class="t h2" x="146" y="135">Admins</text>
+
+  <!-- Users -->
+  <rect class="user" x="370" y="98" width="180" height="64" rx="12"/>
+  <circle class="m" cx="394" cy="122" r="7"/>
+  <path class="m" d="M382 143 q12 -16 24 0 z"/>
+  <text class="t h2" x="416" y="135">Users</text>
+
+  <!-- Clients → DNS -->
+  <path class="flow" d="M190 162 V220" marker-end="url(#a-flow)"/>
+  <path class="flow" d="M460 162 V220" marker-end="url(#a-flow)"/>
+  <text class="m s" x="198" y="196">HTTPS 6443</text>
+  <text class="m s" x="468" y="196">HTTP/S 80, 443</text>
+
+  <!-- DNS or optional LB -->
+  <rect class="gate" x="100" y="222" width="450" height="78" rx="12"/>
+  <text class="t h2" x="116" y="246">DNS or optional LB</text>
+  <text class="c s" x="116" y="267">api · api-int · *.apps</text>
+  <text class="m s" x="116" y="287">resolves to the node IP, or to the LB on cloud IPI</text>
+
+  <!-- Constraints panel -->
+  <rect class="frame" x="600" y="98" width="622" height="202" rx="12"/>
+  <rect class="deny" x="616" y="112" width="590" height="30" rx="8" stroke-dasharray="6 4"/>
+  <circle cx="634" cy="127" r="8" fill="none" class="x"/>
+  <line x1="628.5" y1="132.5" x2="639.5" y2="121.5" class="x"/>
+  <text class="t h2" x="652" y="132">No HA: a node reboot, including an upgrade, is a full outage</text>
+
+  <text class="t b k" x="616" y="174">Minimum size</text>
+  <text class="c s" x="820" y="174">8 vCPU · 16 GB RAM · 120 GB disk</text>
+  <line class="rule" x1="616" y1="188" x2="1206" y2="188"/>
+  <text class="t b k" x="616" y="206">etcd</text>
+  <text class="m b" x="820" y="206">single member on the node</text>
+  <line class="rule" x1="616" y1="220" x2="1206" y2="220"/>
+  <text class="t b k" x="616" y="238">Bare metal / agent-based</text>
+  <text class="m b" x="820" y="238">no LB required; DNS points at the node IP</text>
+  <line class="rule" x1="616" y1="252" x2="1206" y2="252"/>
+  <text class="t b k" x="616" y="270">Cloud IPI</text>
+  <text class="m b" x="820" y="270">installer still creates load balancers</text>
+
+  <!-- ===== Node frame ===== -->
+  <rect class="frame" x="24" y="344" width="1214" height="250" rx="14"/>
+  <rect class="bg" x="640" y="334" width="310" height="20" rx="10"/>
+  <text class="m lbl" x="652" y="348">SINGLE NODE · MASTER + WORKER ROLES</text>
+
+  <!-- DNS → control plane, ingress -->
+  <path class="flow" d="M250 300 V322 H172 V368" marker-end="url(#a-flow)"/>
+  <path class="flow" d="M400 300 V322 H478 V368" marker-end="url(#a-flow)"/>
+
+  <!-- 1 Control plane -->
+  <rect class="core" x="40" y="370" width="264" height="170" rx="12"/>
+  <circle class="badge-core" cx="58" cy="390" r="10"/><text class="badge-t" x="58" y="394" text-anchor="middle">1</text>
+  <text class="t h2" x="74" y="395">Control plane</text>
+  <line class="rule" x1="52" y1="410" x2="292" y2="410"/>
+  <text class="t b" x="52" y="432">etcd</text>
+  <text class="t b" x="52" y="450">kube-apiserver</text>
+  <text class="m s" x="52" y="504">single etcd member</text>
+  <text class="c s" x="52" y="522">api, api-int → :6443</text>
+
+  <!-- 2 Ingress router -->
+  <rect class="gate" x="346" y="370" width="264" height="170" rx="12"/>
+  <circle class="badge-gate" cx="364" cy="390" r="10"/><text class="badge-t" x="364" y="394" text-anchor="middle">2</text>
+  <text class="t h2" x="380" y="395">Ingress router</text>
+  <line class="rule" x1="358" y1="410" x2="598" y2="410"/>
+  <text class="t b" x="358" y="432">1 replica</text>
+  <text class="c s" x="358" y="452">*.apps → :80, :443</text>
+  <text class="m s" x="358" y="504">routes application and</text>
+  <text class="m s" x="358" y="522">platform traffic</text>
+
+  <!-- 3 Workloads -->
+  <rect class="out" x="652" y="370" width="264" height="170" rx="12"/>
+  <circle class="badge-out" cx="670" cy="390" r="10"/><text class="badge-t" x="670" y="394" text-anchor="middle">3</text>
+  <text class="t h2" x="686" y="395">Workloads</text>
+  <line class="rule" x1="664" y1="410" x2="904" y2="410"/>
+  <text class="t b" x="664" y="432">application pods</text>
+  <text class="m s" x="664" y="504">share the node with the</text>
+  <text class="m s" x="664" y="522">control plane</text>
+
+  <!-- 4 Platform services -->
+  <rect class="src" x="958" y="370" width="264" height="170" rx="12"/>
+  <circle class="badge-src" cx="976" cy="390" r="10"/><text class="badge-t" x="976" y="394" text-anchor="middle">4</text>
+  <text class="t h2" x="992" y="395">Platform services</text>
+  <line class="rule" x1="970" y1="410" x2="1210" y2="410"/>
+  <text class="t b" x="970" y="432">monitoring</text>
+  <text class="t b" x="970" y="450">OLM</text>
+  <text class="t b" x="970" y="468">console</text>
+  <text class="m s" x="970" y="522">reached through ingress routes</text>
+
+  <!-- Ingress → workloads, platform services -->
+  <path class="flow" d="M610 455 H650" marker-end="url(#a-flow)"/>
+  <path class="flow" d="M478 540 V562 H1090 V542" marker-end="url(#a-flow)"/>
+  <text class="m s" x="700" y="580">console, monitoring routes</text>
+
+  <!-- ===== Legend ===== -->
+  <line class="rule" x1="40" y1="624" x2="1222" y2="624"/>
+  <path class="flow" d="M40 652 H76" marker-end="url(#a-flow)"/>
+  <text class="m s" x="86" y="656">request path</text>
+  <rect class="user" x="200" y="644" width="22" height="16" rx="4"/>
+  <text class="m s" x="230" y="656">client</text>
+  <rect class="gate" x="290" y="644" width="22" height="16" rx="4"/>
+  <text class="m s" x="320" y="656">entry / routing</text>
+  <rect class="core" x="430" y="644" width="22" height="16" rx="4"/>
+  <text class="m s" x="460" y="656">control plane</text>
+  <rect class="src" x="560" y="644" width="22" height="16" rx="4"/>
+  <text class="m s" x="590" y="656">platform services</text>
+  <rect class="out" x="710" y="644" width="22" height="16" rx="4"/>
+  <text class="m s" x="740" y="656">workloads</text>
+  <rect class="deny" x="830" y="644" width="22" height="16" rx="4" stroke-dasharray="4 3"/>
+  <text class="m s" x="860" y="656">availability risk</text>
+</svg>
