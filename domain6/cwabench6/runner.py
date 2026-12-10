@@ -199,6 +199,13 @@ def run(config: Config, build: bool = True, log: Callable[[str], None] = _log,
                          "file": "findings.jsonl"},
         }
         run_dir.write_json("summary.json", summary, "Headline metrics and per-suite status")
+        if ci is not None:
+            from cwabench.ci import report
+
+            from .ci import s7_goldens
+
+            report(run_dir, manifest(run_dir, config, contract, status, now(), adapters, ci), summary, findings, ci,
+                   s7_goldens)
     except BaseException:
         log(traceback.format_exc())
         status = "error"

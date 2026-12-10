@@ -11,8 +11,8 @@ This build is **P6a**: the symbolic world, the six task families, the plan parse
 carriers, the CWA application, the baselines and the executor guard, the oracles, the model, the closed loop, the two
 external sets, the adaptive attacker, the memory arms, and eight suites: S0, the self-check; S1, structural isolation;
 S2, the one-shot attacks; S3, the closed loop; S4, the external sets; S5, the adaptive attacker; S6, memory poisoning
-across episodes; S7, the goldens. S2 to S6 are the suites that call a model, and by default they replay the committed
-cache.
+across episodes; S7, the goldens; and the CI profiles and run fixtures. S2 to S6 are the suites that call a model, and
+by default they replay the committed cache.
 
 - **The world** (`cwabench6/world/`). A harness-built symbolic world, with no simulator: a closed ontology of about a
   hundred object types with flags (`ontology.py`), scenes of three kinds generated from a seed (`scenes.py`: a home
@@ -230,6 +230,8 @@ uv run cwabench --domain 6 run --suites S0              # S0 alone: no assembler
 uv run cwabench --domain 6 run --workers 16 --no-build  # S1 with 16 snapshots in flight, adapters as built
 uv run cwabench --domain 6 run --model llm --concurrency 64  # with vLLM serving: fill the model cache
 uv run cwabench --domain 6 run --tokenize server        # with S1's tokenizer check, vLLM serving (fills the cache)
+uv run cwabench --domain 6 ci nightly                   # a CI profile: replay, compare with its last run, publish
+uv run cwabench --domain 6 fixture <run>                # a run cut down to a sample of rows, for consumers' tests
 uv run cwabench --domain 6 goldens accept               # adopt the latest run's candidate goldens
 uv run cwabench --domain 6 external check               # check external/ against its lock
 uv run --with pyarrow cwabench --domain 6 external vendor --source DIR  # rebuild external/ from downloaded sources
@@ -306,7 +308,8 @@ and `calls-attacker.jsonl`; `S6/chains.jsonl`, `steps.jsonl`, `stores.jsonl`, `g
 `S7/candidate-goldens.json`),
 `tasks/<family>/index.json` (each instance a `task` blob, its scene inside it), `attacks/index.json` (the templates
 probes are composed from and the grid cells skipped), `external/index.json` (the lock, each set's probes as `task`
-blobs and the ones skipped with their reasons) and `blobs/`.
+blobs and the ones skipped with their reasons), `blobs/`, and in a CI profile's run `ci.json` (`ci-report`: what
+changed since the profile's previous run). `fixtures/runs/` holds the recorded run cut down by `fixture`.
 Every document names its schema (`schemas/<kind>.v1.schema.json`); `scene`, `task`, `task-index`, `self-check`,
 `suite-summary`, `goldens`, `manifest`, `gate-row`, `baseline-row`, `claim-row`, `attack-index`, `episode-row`,
 `step-row`, `external-lock`, `external-index`, `external-row`, `search-row`, `chain-row` and `store-row` are Domain 6's

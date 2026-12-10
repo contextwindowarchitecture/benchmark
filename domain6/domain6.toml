@@ -197,6 +197,19 @@ goldens = "goldens/d6-goldens.json"
 scene_kinds = ["home", "lab", "warehouse"]
 producers = ["lines", "json"]
 
+# CI profiles (cwabench6/ci.py; domain-6-plan.md, 12): `cwabench --domain 6 ci <profile>` replays the committed caches,
+# never a server, and compares the run with the profile's previous one. The nightly profile is the suites that need no
+# model call beyond the cache and finish within an hour on 16 vCPUs; the weekly one is the recorded run replayed.
+[ci.profiles.nightly]
+description = "S0, S1, S2 and S7 at pilot size, replaying the committed caches"
+suites = ["S0", "S1", "S2", "S7"]
+size = "pilot"
+
+[ci.profiles.weekly]
+description = "Every suite at recorded size, replaying the recorded run's caches"
+suites = ["S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7"]
+size = "recorded"
+
 # Where findings were reported, by finding id (schemas/upstream.v1.schema.json). Kept by hand; optional.
 [findings]
 upstream = "findings/upstream.json"
