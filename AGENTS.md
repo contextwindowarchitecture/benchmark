@@ -9,6 +9,7 @@ own directory:
 
 | Path | What |
 | --- | --- |
+| `README.md` | The repository's front page: what the benchmark is, its status, the results in brief, how to run it |
 | `docs/benchmarking_cwa_viability.md` | The overall benchmark design |
 | `docs/plans/` | Working plans: `domain-1-plan.md`, `domain-2-plan.md`, `domain-5-plan.md` and `domain-6-plan.md`, each with an "as built" section per phase. Git-ignored: read and update them, never commit them |
 | `docs/` | Committed write-ups, one per domain, written once the domain's plan is fully implemented |
