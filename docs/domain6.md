@@ -399,5 +399,5 @@ uv run cwabench --domain 6 external check       # the vendored external sets aga
 Reported runs are made on one GPU host running vLLM beside the harness (`scripts/pod-setup.sh` starts it in the
 container `cwa-vllm` from the image it pins by digest; `scripts/pod-run.sh` runs the domain's tests, its recorded run
 and its nightly profile); `run --model llm` calls the model only for what the cache lacks. The committed cache holds
-740,082 replies (both sizes) and the tokenizer's 167 answers, so either size replays from a clone with no model.
+721,977 replies (both sizes, each asked for by one of them) and the tokenizer's 167 answers, so either size replays from a clone with no model.
 `domain6/README.md` lists the configuration, the checkouts each run needs and the run directory's layout.
